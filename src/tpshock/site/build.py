@@ -98,6 +98,20 @@ def _bp(x, digits=1):
     return f"{x:+.{digits}f}bp"
 
 
+def fmt_p(p) -> str:
+    """p-values: two decimals, or 'below 0.01'. Never more digits than a reader can use."""
+    if p is None or pd.isna(p):
+        return ""
+    return "<0.01" if p < 0.01 else f"{p:.2f}"
+
+
+def fmt_corr(c) -> str:
+    """Correlations: two decimals, or '>0.99' so 0.9996 doesn't round up to a perfect 1.00."""
+    if c is None or pd.isna(c):
+        return ""
+    return ">0.99" if c > 0.99 else f"{c:.2f}"
+
+
 def _table(header, rows, cls=""):
     """Small HTML table for the 'table view' under a chart. Cells are escaped."""
     th = "".join(f'<th class="{"l" if i == 0 else ""}">{escape(str(h))}</th>' for i, h in enumerate(header))
@@ -346,7 +360,7 @@ def fig_hits(single):
     fig.update_layout(margin=dict(l=250, r=215, t=40, b=52), legend=dict(y=1.02))
     table = _table(["Test", "Meetings", "After FOMC", "No-meeting windows", "p-value (two-sided)"],
                    [[r["test"], r["meetings"], f"{100 * r['fomc_rate']:.0f}%", f"{100 * r['control_rate']:.0f}%",
-                     f"{r['p_two_sided']:.3f}"] for r in single])
+                     fmt_p(r['p_two_sided'])] for r in single])
     return _html(fig, "fig-hits"), table
 
 
@@ -687,6 +701,8 @@ def build(out_dir: Path = config.SITE_OUT):
     wh = when.section(P)
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
+    env.filters["p"] = fmt_p
+    env.filters["corr"] = fmt_corr
     pages = [dict(p, n=i + 1) for i, p in enumerate(PAGES)]
     answers = {
         "evidence": "It lands in real rates far out the curve, survives the usual objections, and at a single "

@@ -15,7 +15,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from tpshock.site import theme
-from tpshock.site.build import Z90, _html, _style, _table, _zero
+from tpshock.site.build import Z90, _html, _style, _table, _zero, fmt_p
 
 T = theme.LIGHT
 
@@ -83,7 +83,7 @@ def fig_story(per):
     fig.update_xaxes(range=[pd.Timestamp("2007-10-01"), d.index[-1] + pd.DateOffset(months=3)])
     calm_tot, vol_tot = ends[False][1], ends[True][1]
     table = _table(["", "Meetings", "Total, % of notional", "Average per trade, bp"],
-                   [[name, ends[flag][2], f"{ends[flag][1]:+.0f}", f"{d.pnl[d.volatile == flag].mean():+.1f}"]
+                   [[name, ends[flag][2], f"{ends[flag][1]:+.0f}", f"{d.pnl[d.volatile == flag].mean():+.0f}"]
                     for flag, name, *_ in lines])
     return _html(fig, "fig-when-story"), table, vol_tot, calm_tot
 
@@ -100,7 +100,7 @@ def fig_terciles(meta):
                     error_y=dict(type="data", array=[Z90 * x[se] for x in t], color=T["axis"], thickness=1.5,
                                  width=0),
                     customdata=[[x["n"]] for x in t],
-                    hovertemplate="%{x}: %{y:+.1f}bp, %{customdata[0]} meetings<extra></extra>", row=1, col=col)
+                    hovertemplate="%{x}: %{y:+.0f}bp, %{customdata[0]} meetings<extra></extra>", row=1, col=col)
         for lab, v, x in zip(labels, vals, t, strict=True):
             fig.add_annotation(x=lab, y=v + (Z90 * x[se] if v >= 0 else -Z90 * x[se]), text=f"<b>{v:+.0f}</b>",
                                showarrow=False, yshift=10 if v >= 0 else -10, font=dict(size=12, color=T["ink"]),
@@ -113,7 +113,7 @@ def fig_terciles(meta):
             a.font = dict(size=12, color=T["ink2"])
     table = _table(["Bond volatility at the meeting", "Meetings", "Term premium response, bp per 10bp",
                     "Trade P&L, bp per trade"],
-                   [[x["label"], x["n"], f"{x['tp']:+.1f}", f"{x['pnl']:+.1f}"] for x in t])
+                   [[x["label"], x["n"], f"{x['tp']:+.0f}", f"{x['pnl']:+.0f}"] for x in t])
     return _html(fig, "fig-when-terciles"), table, t
 
 
@@ -126,7 +126,7 @@ def fig_conditions(tab, meta):
     for key in order:
         r = tab.loc[key]
         strong = r.tp_holm < 0.05
-        pv = "adj. p < 0.01" if r.tp_holm < 0.005 else f"adj. p {r.tp_holm:.2f}"
+        pv = f"adj. p {fmt_p(r.tp_holm)}"
         ticks.append(f"<b>{escape(r['name'])}</b> <span style='color:{T['ink'] if strong else T['muted']}'>"
                      f"{'<b>' + pv + '</b>' if strong else pv}</span><br>"
                      f"<span style='color:{T['accent']}'>&#9679;</span> "
@@ -148,9 +148,9 @@ def fig_conditions(tab, meta):
                 marker=dict(size=12, color=fill, line=dict(color=line, width=2)),
                 error_x=dict(type="data", array=[Z90 * tab.loc[k, secol] for k in order], width=0, thickness=1.2,
                              color=T["accent"] if state == "on" else T["axis"]),
-                customdata=[[tab.loc[k, state], int(tab.loc[k, ncol]), tab.loc[k, p]] for k in order],
-                hovertemplate="%{customdata[0]}: %{x:+.1f}bp, %{customdata[1]} meetings<br>"
-                              "difference adj. p %{customdata[2]:.2f}<extra></extra>", row=1, col=col)
+                customdata=[[tab.loc[k, state], int(tab.loc[k, ncol]), fmt_p(tab.loc[k, p])] for k in order],
+                hovertemplate="%{customdata[0]}: %{x:+.0f}bp, %{customdata[1]} meetings<br>"
+                              "difference adj. p %{customdata[2]}<extra></extra>", row=1, col=col)
         fig.add_vline(x=0, line=dict(color=T["axis"], width=1), layer="below", row=1, col=col)
     fig = _style(fig, 62 * len(order) + 80, hover="closest", legend=False)
     fig.update_yaxes(categoryorder="array", categoryarray=[ylab[k] for k in order][::-1],
@@ -163,12 +163,12 @@ def fig_conditions(tab, meta):
     for key in order:
         r = tab.loc[key]
         rows.append([f"{r['name']}: {r.on} vs {r.off}", f"{int(r.n_on)} / {int(r.n_off)}",
-                     f"{r.tp_on:+.1f} / {r.tp_off:+.1f}", f"{r.tp_holm:.2f}",
-                     f"{r.pnl_on:+.0f} / {r.pnl_off:+.0f}", f"{r.pnl_holm:.2f}"])
+                     f"{r.tp_on:+.0f} / {r.tp_off:+.0f}", fmt_p(r.tp_holm),
+                     f"{r.pnl_on:+.0f} / {r.pnl_off:+.0f}", fmt_p(r.pnl_holm)])
     table = _table(["Condition", "Meetings", "Response, bp per 10bp", "Adj. p", "Trade, bp", "Adj. p"], rows)
     short = _table(["Condition", "Response", "Adj. p"],
                    [[f"{tab.loc[k, 'name']}: {tab.loc[k, 'on']} vs {tab.loc[k, 'off']}",
-                     f"{tab.loc[k, 'tp_on']:+.0f} vs {tab.loc[k, 'tp_off']:+.0f}", f"{tab.loc[k, 'tp_holm']:.2f}"]
+                     f"{tab.loc[k, 'tp_on']:+.0f} vs {tab.loc[k, 'tp_off']:+.0f}", fmt_p(tab.loc[k, 'tp_holm'])]
                     for k in order])
     return _html(fig, "fig-when-all"), table, short
 

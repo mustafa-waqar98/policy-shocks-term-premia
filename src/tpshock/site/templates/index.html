@@ -202,15 +202,17 @@
   footer h4 { font-size: 12px; margin: 0 0 6px; color: #fff; }
   footer a { color: #fff; }
 
+  @media (max-width: 1180px) {
+    .topbar .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; row-gap: 0; }
+    .pages { order: 3; width: 100%; margin: 6px 0 0; overflow-x: auto; scrollbar-width: none; height: 40px; }
+    .pages::-webkit-scrollbar { display: none; }
+    .pages a:first-child { padding-left: 0; }
+  }
   @media (max-width: 980px) {
     .hero, .today, .grid-2, .grid-2e, .grid-4, footer .wrap, .tile.read ul { grid-template-columns: 1fr; }
     .grid-6 { grid-template-columns: 1fr 1fr; } ol.checks { columns: 1; }
     .today { margin-top: -60px; } .answer { border-left: 0; padding-left: 0; }
     dl.gloss { grid-template-columns: 1fr; } dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
-    .topbar .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; row-gap: 0; }
-    .pages { order: 3; width: 100%; margin: 6px 0 0; overflow-x: auto; scrollbar-width: none; height: 40px; }
-    .pages::-webkit-scrollbar { display: none; }
-    .pages a:first-child { padding-left: 0; }
     .map { grid-template-columns: 1fr 1fr; } .nowgrid { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) {
@@ -695,8 +697,8 @@
     <p class="sub">The term premium model and the FOMC shocks are rebuilt from scratch and checked against the NY Fed's published
     term premium and Jarocinski and Karadi's published shocks on every update.</p>
     <div class="grid-4">
-      {% if acm_valid %}{% if acm_valid.corr_10y_daily_changes %}<div class="card stat"><div class="big">{{ acm_valid.corr_10y_daily_changes }}</div><div class="cap">Correlation with the NY Fed's 10y term premium in daily changes, the comparison that matters here ({{ acm_valid.corr_10y_fomc_day_changes }} on {{ acm_valid.fomc_days_compared }} FOMC days)</div></div>{% endif %}
-      <div class="card stat"><div class="big">{{ acm_valid.corr_10y }}</div><div class="cap">Correlation in levels over {{ acm_valid.months_compared }} months</div></div>
+      {% if acm_valid %}{% if acm_valid.corr_10y_daily_changes %}<div class="card stat"><div class="big">{{ acm_valid.corr_10y_daily_changes|corr }}</div><div class="cap">Correlation with the NY Fed's 10y term premium in daily changes, the comparison that matters here ({{ acm_valid.corr_10y_fomc_day_changes|corr }} on {{ acm_valid.fomc_days_compared }} FOMC days)</div></div>{% endif %}
+      <div class="card stat"><div class="big">{{ acm_valid.corr_10y|corr }}</div><div class="cap">Correlation in levels over {{ acm_valid.months_compared }} months</div></div>
       <div class="card stat"><div class="big">{{ acm_valid.rmse_10y_bp }}bp</div><div class="cap">Average gap to the NY Fed series (root mean square), down from 18.6bp once expected rates are anchored to the actual T-bill rate</div></div>{% endif %}
       {% if shock_valid %}<div class="card stat"><div class="big">{{ shock_valid.meetings }}/{{ shock_valid.meetings }}</div><div class="cap">FOMC shocks matching Jarocinski and Karadi's published series to 8 decimal places</div></div>{% endif %}
     </div>
@@ -883,7 +885,7 @@ function drawResponses() {
     const lo = d.c.map((c, i) => c - 1.645 * d.s[i]), hi = d.c.map((c, i) => c + 1.645 * d.s[i]);
     data.push({x: d.h.concat(d.h.slice().reverse()), y: hi.concat(lo.slice().reverse()), fill: "toself", fillcolor: band,
                line: {width: 0}, mode: "lines", hoverinfo: "skip", showlegend: false});
-    data.push({x: d.h, y: d.c, name, mode: "lines", line: {color: col, width: 2.5}, hovertemplate: `%{y:+.2f}${u}`});
+    data.push({x: d.h, y: d.c, name, mode: "lines", line: {color: col, width: 2.5}, hovertemplate: u === "%" ? `%{y:+.2f}%` : `%{y:+.1f}${u}`});
   });
   const layout = baseLayout(380);
   layout.yaxis.ticksuffix = u;

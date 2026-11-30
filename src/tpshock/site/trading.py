@@ -16,7 +16,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from tpshock.site import theme
-from tpshock.site.build import Z90, _html, _style, _table, _zero
+from tpshock.site.build import Z90, _html, _style, _table, _zero, fmt_p
 
 T = theme.LIGHT
 MAIN = "rt_sign"
@@ -55,8 +55,9 @@ def verdict(summ, meta):
     tiles = [
         ("Average per trade", f"{r.mean_bp:+.0f}bp", "of price on a 10-year zero, after costs"),
         ("Right", f"{100 * r.hit:.0f}%", f"of {int(r.trades)} trades"),
-        ("t-statistic", f"{r.t:.1f}", f"shuffle test p = {r.perm_p:.3f}"),
-        ("Adjusted for testing", f"p = {h:.2f}", f"Holm, across {meta['n_family']} strategies"),
+        ("t-statistic", f"{r.t:.1f}", f"shuffle test p {'below 0.01' if r.perm_p < 0.01 else '= ' + fmt_p(r.perm_p)}"),
+        ("Adjusted for testing", "p < 0.01" if h < 0.01 else f"p = {h:.2f}",
+         f"Holm, across {meta['n_family']} strategies"),
         ("Sharpe ratio", f"{r.sharpe:.2f}", "annualised, about 8 trades a year"),
         ("Worst drawdown", f"{r.max_dd_bp / 100:.0f}%", "of notional, peak to trough"),
     ]
@@ -150,14 +151,14 @@ def fig_strategies(summ, trades, meta):
                                     line=dict(color=colour if contrast else T["surface"], width=2)),
                         hovertemplate=f"<b>{escape(r['name'])}</b><br>{escape(r.idea)}<br>%{{x:+.1f}}bp per trade, "
                                       f"t {r.t:.1f}, {int(r.trades)} trades<extra></extra>")
-        adj = "" if is_ref or pd.isna(r.holm_p) else f" · adj. p {r.holm_p:.2f}"
+        adj = "" if is_ref or pd.isna(r.holm_p) else f" · adj. p {fmt_p(r.holm_p)}"
         fig.add_annotation(x=1.0, xref="paper", y=r["name"], xanchor="left", xshift=14, showarrow=False,
                            text=(f"<b>{r.mean_bp:+.0f}</b>" if h < 0.10 else f"{r.mean_bp:+.0f}") +
                            f"  <span style='color:{T['muted']}'>t {r.t:.1f}{adj}</span>",
                            font=dict(size=12, color=T["ink"] if h < 0.10 else T["ink2"]))
-        table.append([r["name"], int(r.trades), f"{r.mean_bp:+.1f}", f"{r.t:.2f}", f"{100 * r.hit:.0f}%",
-                      f"{r.sharpe:.2f}", "" if pd.isna(r.perm_p) or is_ref else f"{r.perm_p:.3f}",
-                      "" if pd.isna(r.holm_p) or is_ref else f"{r.holm_p:.3f}",
+        table.append([r["name"], int(r.trades), f"{r.mean_bp:+.0f}", f"{r.t:.1f}", f"{100 * r.hit:.0f}%",
+                      f"{r.sharpe:.2f}", "" if is_ref else fmt_p(r.perm_p),
+                      "" if is_ref else fmt_p(r.holm_p),
                       "" if pd.isna(r.dsr) else f"{r.dsr:.2f}", r.idea])
     fig.add_shape(type="line", xref="paper", x0=-0.55, x1=1.35, yref="y", y0=spacer, y1=spacer,
                   line=dict(color=T["grid"], width=1))
