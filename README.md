@@ -66,6 +66,50 @@ Per 10bp shock, FOMC announcements 1990 to 2026. Full tables, robustness checks 
 Caveats: the TIPS pieces start in 2003 (204 meetings) and use par yields; bands are wide beyond 20 trading days;
 model-based term premium levels are less reliable than their changes.
 
+## Can you trade it?
+
+Predictable yields don't automatically mean predictable returns: some of any yield change is already
+priced into the curve's forwards. So the backtests trade **excess returns** (holding a bond minus the
+T-bill, which nets out carry and roll-down), entering at the close of the meeting day, when the
+30-minute surprise is already known.
+
+```bash
+PYTHONPATH=src python -m tpshock.strategy                    # hold 20 days, 0.25bp cost per side
+PYTHONPATH=src python -m tpshock.strategy --hold 10 --cost 0.5 --delay 1
+```
+
+It prints every rule on three instruments (a 10-year zero off the model curve, the 10-year Treasury from
+FRED, and a duration-matched 5s10s curve trade) for 1990-2007, 2008-2016, 2017 on and meetings after the
+research, plus holding-period and late-entry tables and a placebo. It writes
+`data/processed/strategy_summary.csv`, `strategy_trades.csv` and a cumulative P&L chart.
+
+Since 2008, held 20 days, after a 0.25bp-per-side cost (bp of price per trade):
+
+| Rule | 10y zero | 10y Treasury | Trades |
+|---|---|---|---|
+| Short after hawkish guidance surprises, long after dovish | +48 (t 2.1), 57% right | +33 (t 1.8) | 150 |
+| The same, sized by the surprise | +81 (t 2.6) | +57 (t 2.2) | 150 |
+| Follow the 2-year's move on the day (FRED data only) | -4 (t -0.2) | -10 (t -0.5) | 133 |
+| Benchmark: always short | -26 (t -1.1) | -16 (t -0.9) | 150 |
+
+What to take from it:
+- **The excess-return version holds up.** Across all 161 meetings since 2008, a 10bp guidance surprise
+  predicts a 20-day excess return of about -170bp of price on the 10-year zero (t -3.2) and -122bp on the
+  10-year Treasury (t -2.8): yields rise ~17bp more than the forwards implied.
+- **It needs the intraday surprise.** Following the 2-year's close-to-close move, which anyone can do
+  with FRED, makes nothing; on ordinary days with no meeting it makes nothing either. The daily 2-year
+  move mixes the Fed surprise with everything else that day.
+- **It fails where it should.** Before 2008 the same guidance rule loses money (-22bp, t -1.0), matching
+  the absence of the effect.
+- **Most of it comes early.** Held 5 or 10 days it is stronger (t 3.2 and 3.5); entering 5 days late
+  leaves almost nothing.
+- **It is lumpy.** Positive in 10 of 19 years; 2008, 2022 and 2023 carry much of it. Drawdowns run to
+  14-18% of notional on the 10-year zero.
+- **It is in-sample.** The effect was found on these same meetings, so 2017 on is a stability check, not
+  out of sample. The "After the research" row, which starts in December 2026, is the real test.
+- The 10-year zero is built from the fitted Fed curve; the DGS10 version uses a par yield with a duration
+  approximation. Neither is a futures return; a desk would check it with Treasury futures.
+
 ## What it is useful for
 
 - **Daily curve attribution.** Was yesterday's 10bp selloff in the 10y expectations or term premium?
@@ -95,6 +139,7 @@ src/tpshock/
   shocks/          policy factor, target/path, policy/information decompositions
   transmission/    event regressions and local projections with Newey-West errors
   supply/          Treasury supply: debt by security (MSPD) minus Fed holdings (SOMA), refunding statements
+  strategy/        event backtests on excess returns: rules, instruments, costs, placebo (python -m tpshock.strategy)
   site/            static dashboard builder (Plotly + Jinja); theme.py holds the validated colour roles
   pipeline.py      the end-to-end steps
   cli.py           `tpshock <step>` command

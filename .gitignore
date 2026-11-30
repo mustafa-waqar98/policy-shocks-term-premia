@@ -15,3 +15,7 @@ data/processed/*
 site/*
 !site/.gitkeep
 substack/
+
+# private study notes
+learning-notes/
+Claude outputs/

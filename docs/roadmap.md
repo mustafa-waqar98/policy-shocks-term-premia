@@ -18,7 +18,13 @@
 - **Treasury supply, first pass.** Private duration supply by security since 2003 (MSPD minus SOMA, 10-year
   equivalents) and an event study of the quarterly refunding statements since 2009
 
+## Done (v1.2)
+- Strategy backtests on excess returns (`tpshock.strategy`): rules, three instruments, costs, period splits,
+  placebo, holding-period and late-entry checks
+
 ## Next
+- **Trading test with futures.** Rerun the backtests on Treasury futures returns (TY, US) and intraday
+  entry around 2:30pm.
 - **Treasury supply, second pass.** Refunding *surprises* rather than raw size changes (sizes are usually
   signalled a quarter ahead): dealer survey expectations, or the change against the previous statement's
   guidance language. Intraday 10y moves around the 8:30am release, once intraday data is available.
