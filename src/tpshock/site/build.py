@@ -558,6 +558,35 @@ def explore_data(eras):
 
 # ---- page ----------------------------------------------------------------------------------------
 
+PAGES = [
+    dict(key="overview", file="index.html", nav="Overview", title="", lede="", question="", answer=""),
+    dict(key="evidence", file="evidence.html", nav="Evidence", title="How solid is the finding?",
+         question="Where does it land, and does it hold up?",
+         lede="Which part of the curve moves, whether the result survives the usual objections, and how often it "
+              "shows up at a single meeting."),
+    dict(key="why", file="why.html", nav="Why", title="Why would guidance move the term premium?",
+         question="Is it Treasury supply?",
+         lede="One candidate explanation: when the Fed signals a different path, the duration investors must hold "
+              "changes too. This page tests it against Treasury's own issuance data."),
+    dict(key="trading", file="trading.html", nav="Trading", title="Can you trade it?",
+         question="Does it make money, with no look-ahead?",
+         lede="Every strategy tested on excess returns with real-time signals, including the ones that failed, "
+              "and the statistics that say how much of it could be luck."),
+    dict(key="meetings", file="meetings.html", nav="Meetings", title="Any meeting, real or hypothetical",
+         question="What did a given meeting do?",
+         lede="Pick any FOMC announcement since 1994 and see what happened next, or describe a surprise and see "
+              "what similar ones have done."),
+    dict(key="data", file="data.html", nav="Data", title="The curve and every response",
+         question="What does the curve look like today?",
+         lede="The 10-year split into expected rates and term premium every day since 1961, and how every series "
+              "has responded to every kind of shock."),
+    dict(key="methods", file="methods.html", nav="Methods", title="Is the machinery right?",
+         question="Can the numbers be trusted?",
+         lede="Both building blocks checked against the published series, and plain-English definitions of every "
+              "term on the site."),
+]
+
+
 def build(out_dir: Path = config.SITE_OUT):
     daily = pd.read_csv(P / "acm_daily.csv", index_col=0, parse_dates=True)
     shocks = pd.read_csv(P / "shocks.csv", index_col=0, parse_dates=True)
@@ -652,7 +681,21 @@ def build(out_dir: Path = config.SITE_OUT):
     trade = trading.section(P)
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
-    html = env.get_template("index.html").render(
+    pages = [dict(p, n=i + 1) for i, p in enumerate(PAGES)]
+    answers = {
+        "evidence": "It lands in real rates far out the curve, survives the usual objections, and at a single "
+                    "meeting it's a tilt, not a sure thing.",
+        "why": refunding_stats["headline"] if refunding_stats else "Treasury's issuance data, tested against it.",
+        "trading": trade["headline"] if trade else "Backtests on excess returns, net of costs.",
+        "meetings": "Every announcement since 1994, what followed it, and a tool for hypothetical surprises.",
+        "data": "The 10-year and its two pieces every day since 1961, and every response to every shock.",
+        "methods": "Both building blocks match the published series. Plus a glossary of every term used.",
+    }
+    for p in pages:
+        p["answer"] = answers.get(p["key"], "")
+    template = env.get_template("index.html")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    common = dict(
         trade=trade,
         updated=datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         last_date=daily.index[-1].strftime("%d %b %Y"), n_meetings=len(fomc_days), hl=hl,
@@ -669,10 +712,12 @@ def build(out_dir: Path = config.SITE_OUT):
         labels=[(k, v) for k, v in LABELS.items() if k in set(irf.outcome)], explore_labels=list(LABELS.items()),
         units=UNITS, scen_json=json.dumps(scen), explore_json=json.dumps(explore_data(eras)),
         meetings_json=json.dumps(meeting_explorer(daily, fomc_days)), repo_url=config.REPO_URL,
-        light=theme.LIGHT, dark=theme.DARK, swap=theme.SWAP, font=theme.FONT,
+        light=theme.LIGHT, dark=theme.DARK, swap=theme.SWAP, font=theme.FONT, pages=pages,
     )
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "index.html").write_text(html)
+    for i, p in enumerate(pages):
+        html = template.render(**common, page=p["key"], cur=p, prev=pages[i - 1] if i else None,
+                               next=pages[i + 1] if i + 1 < len(pages) else None)
+        (out_dir / p["file"]).write_text(html)
     (out_dir / ".nojekyll").write_text("")
     return out_dir / "index.html"
 

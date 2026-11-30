@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fed guidance surprises and the term premium</title>
+<title>{% if page != "overview" %}{{ cur.nav }} · {% endif %}Fed guidance surprises and the term premium</title>
 <meta name="description" content="When the Fed surprises markets on guidance, the 10-year term premium builds over the following month. A live, reproducible decomposition of the US Treasury curve and every FOMC surprise since 1990.">
 <script>
   // set the theme before first paint, so there is no flash
@@ -37,7 +37,31 @@
             backdrop-filter: blur(6px); }
   .topbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
   .brand { font-weight: 650; font-size: 15px; color: #fff; white-space: nowrap; }
-  .nav { display: flex; align-items: center; gap: 18px; }
+  .nav { display: flex; align-items: center; gap: 12px; }
+  .pages { display: flex; align-items: stretch; gap: 4px; height: 100%; margin-right: auto; margin-left: 28px; }
+  .pages a { color: #c9d6e6; font-size: 13px; font-weight: 500; padding: 0 10px; display: flex; align-items: center;
+             border-bottom: 2px solid transparent; white-space: nowrap; }
+  .pages a:hover { color: #fff; text-decoration: none; }
+  .pages a.on { color: #fff; border-bottom-color: #fff; font-weight: 650; }
+  .pagehead { padding-top: 40px; } .pagehead .ph { max-width: 860px; }
+  .pagehead h1 { font-size: 32px; line-height: 1.2; margin: 10px 0 12px; font-weight: 700; letter-spacing: -0.02em; }
+  .pagehead p { font-size: 16px; color: var(--band-ink); margin: 0; }
+  .band.short { padding-bottom: 44px; }
+  .map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .mapcard { display: flex; flex-direction: column; gap: 8px; color: var(--ink); margin-top: 0 !important;
+             transition: border-color .15s, transform .15s; }
+  .mapcard:hover { text-decoration: none; border-color: var(--accent); transform: translateY(-2px); }
+  .mapcard .mk { font-size: 12px; font-weight: 650; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+  .mapcard .mq { font-size: 15px; font-weight: 650; line-height: 1.3; }
+  .mapcard .ma { font-size: 13px; color: var(--ink2); line-height: 1.45; flex: 1; }
+  .mapcard .mgo { font-size: 13px; color: var(--accent); font-weight: 600; }
+  .pager { display: flex; justify-content: space-between; gap: 14px; margin-top: 72px; }
+  .pager a { display: flex; flex-direction: column; gap: 2px; min-width: 220px; color: var(--ink); margin-top: 0 !important; }
+  .pager a:hover { text-decoration: none; border-color: var(--accent); }
+  .pager a.nx { text-align: right; margin-left: auto; max-width: 420px; }
+  .pager span { font-size: 12px; color: var(--muted); } .pager b { font-size: 16px; }
+  #scen-out { overflow-x: auto; }
+  .pager em { font-style: normal; font-size: 13px; color: var(--ink2); }
   .nav a { color: #c9d6e6; font-size: 13px; font-weight: 500; }
   .nav a:hover { color: #fff; text-decoration: none; }
   .nav .btn { border: 1px solid rgba(255,255,255,0.25); padding: 5px 11px; border-radius: 6px; color: #fff; background: none;
@@ -178,26 +202,34 @@
     .grid-6 { grid-template-columns: 1fr 1fr; } ol.checks { columns: 1; }
     .today { margin-top: -60px; } .answer { border-left: 0; padding-left: 0; }
     dl.gloss { grid-template-columns: 1fr; } dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
-    .nav a:not(.keep) { display: none; }
+    .topbar .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; row-gap: 0; }
+    .pages { order: 3; width: 100%; margin: 6px 0 0; overflow-x: auto; scrollbar-width: none; height: 40px; }
+    .pages::-webkit-scrollbar { display: none; }
+    .pages a:first-child { padding-left: 0; }
+    .map { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) {
     .wide-only { display: none; } .narrow-only { display: block; overflow-x: auto; }
+    .map { grid-template-columns: 1fr; } .nav .keep { display: none; } .brand { font-size: 14px; }
+    .pager a { min-width: 0; flex: 1; } .pagehead h1 { font-size: 26px; }
     .hero h1 { font-size: 28px; } .answer .hero-num { font-size: 52px; } h2 { font-size: 22px; }
   }
 </style>
 </head>
 <body>
 
-<div class="band">
+<div class="band{% if page != "overview" %} short{% endif %}">
   <div class="topbar"><div class="wrap">
     <div class="brand">Fed guidance and the term premium</div>
-    <nav class="nav">
-      <a href="#finding">The finding</a><a href="#robust">Does it hold?</a><a href="#single">One meeting</a>
-      <a href="#supply">Supply</a><a href="#trade">Trading</a><a href="#explore">Explore</a><a href="#curve">Curve today</a>
+    <nav class="pages" aria-label="Pages">
+      {% for p in pages %}<a href="{{ p.file }}"{% if p.key == page %} class="on" aria-current="page"{% endif %}>{{ p.nav }}</a>{% endfor %}
+    </nav>
+    <div class="nav">
       <button class="btn" id="theme-btn" type="button" aria-label="Switch light or dark mode">Dark</button>
       <a class="btn keep" href="{{ repo_url }}">GitHub</a>
-    </nav>
+    </div>
   </div></div>
+{% if page == "overview" %}
   <div class="wrap hero">
     <div>
       <div class="eyebrow">Rates research · rebuilt every weekday</div>
@@ -214,9 +246,17 @@
       moves (<b>{{ "%+.1f"|format(hl.h0) }}bp</b>). Before 2008 the same surprise did nothing (<b>{{ "%+.1f"|format(hl.pre20) }}bp</b>).</div>
     </div>
   </div>
+{% else %}
+  <div class="wrap pagehead"><div class="ph">
+    <div class="eyebrow">{{ cur.n }} of {{ pages|length }} &nbsp;·&nbsp; {{ cur.nav }}</div>
+    <h1>{{ cur.title }}</h1>
+    <p>{{ cur.lede }}</p>
+  </div></div>
+{% endif %}
 </div>
 
 <main class="wrap">
+{% if page == "overview" %}
   <div class="today">
     {% for t in tiles %}
     <div class="tile">
@@ -236,8 +276,11 @@
     </div>
   </div>
 
+{% endif %}
+
+{% if page == "overview" %}
   <section id="finding">
-    <div class="kicker">01 · The finding</div>
+    <div class="kicker">The finding</div>
     <h2>Guidance surprises turn into term premium, but only after the meeting, and only since 2008</h2>
     <p class="sub">A guidance surprise is how much the market repriced the policy rate a year out in the half hour around the
     statement, holding today's decision fixed. Each line is the average move in the 10-year from the close before the meeting,
@@ -249,10 +292,12 @@
       <details class="tv"><summary>Table view</summary>{{ hero_table|safe }}</details>
     </div>
   </section>
+{% endif %}
 
   {% if fig_real %}
+{% if page == "evidence" %}
   <section id="real">
-    <div class="kicker">02 · Where it lands</div>
+    <div class="kicker">Where it lands</div>
     <h2>It lands in real rates, far out the curve, not in inflation compensation</h2>
     <p class="sub">The 5y5y forward is the five-year rate starting five years from now, beyond the stretch where the Fed sets the
     path directly. TIPS split it into a real rate and breakeven inflation. Response to a 10bp guidance surprise, meetings since 2008.</p>
@@ -264,11 +309,13 @@
       <details class="tv"><summary>Table view</summary>{{ real_table|safe }}</details>
     </div>
   </section>
+{% endif %}
   {% endif %}
 
   {% if fig_forest %}
+{% if page == "evidence" %}
   <section id="robust">
-    <div class="kicker">03 · Does it hold?</div>
+    <div class="kicker">Does it hold?</div>
     <h2>It survives the obvious objections</h2>
     <p class="sub">The same 20-day result, re-estimated on different sets of meetings. The worry behind each row: QE announcements
     compress term premia by design; 2020 was extreme; emergency meetings are different; some "hawkish" surprises are really good
@@ -295,11 +342,13 @@
       {% endif %}
     </div>
   </section>
+{% endif %}
   {% endif %}
 
   {% if fig_hits %}
+{% if page == "evidence" %}
   <section id="single">
-    <div class="kicker">04 · One meeting at a time</div>
+    <div class="kicker">One meeting at a time</div>
     <h2>At a single meeting it's a tilt, not a sure thing</h2>
     <p class="sub">The call: over the 20 trading days after a meeting, the real 5y5y forward moves the same way the 2-year moved on
     the day. How often has that been right since 2008, against the same test in 20-day windows with no meeting in them? The gap
@@ -341,11 +390,13 @@
     </div>
     {% endif %}
   </section>
+{% endif %}
   {% endif %}
 
   {% if fig_supply or fig_refunding %}
+{% if page == "why" %}
   <section id="supply">
-    <div class="kicker">05 · Why it happens</div>
+    <div class="kicker">Why it happens</div>
     <h2>{% if refunding %}{{ refunding.headline }}{% else %}Is it Treasury supply? The monthly data can't say{% endif %}</h2>
     <p class="sub">One explanation for the post-2008 effect is supply: the more duration private investors have to hold, the harder
     a change in the rate outlook pushes on the premium they want. Testing that needs supply news that arrives on a known day.
@@ -373,12 +424,14 @@
     </div>
     {% endif %}
   </section>
+{% endif %}
   {% endif %}
 
 
   {% if trade %}
+{% if page == "trading" %}
   <section id="trade">
-    <div class="kicker">06 · Can you trade it?</div>
+    <div class="kicker">The verdict</div>
     <h2>{{ trade.headline }}</h2>
     <p class="sub">Predictable yields aren't the same as predictable returns: some of any move is already priced into the
     curve. So every trade here earns its excess return over the T-bill, entered at the close of the meeting day, using a
@@ -458,12 +511,13 @@
       <code>python -m tpshock.strategy</code>.</p>
     </div>
   </section>
+{% endif %}
   {% endif %}
 
-  <div class="divider"><div class="kicker">Tools and reference</div></div>
 
-  <section id="explore" style="margin-top:28px">
-    <div class="kicker">07 · Explore</div>
+{% if page == "meetings" %}
+  <section id="explore">
+    <div class="kicker">Explore</div>
     <h2>Any meeting since 1994</h2>
     <p class="sub">A hawkish surprise that sends stocks down is a <b>monetary policy shock</b>; one that sends stocks up is an
     <b>information shock</b>, the market reading the Fed as more upbeat on the economy. Pick a meeting, or click a bar in the timeline.</p>
@@ -483,9 +537,52 @@
     <div class="card"><h3>Every announcement since 1994</h3><p class="note">Surprise in 1-year-ahead rates, bp, split into its policy and information parts. Click a bar to open that meeting.</p>{{ fig_shocks|safe }}</div>
     <div class="card"><h3>What moved the 10y on recent FOMC days</h3><p class="note">Close-to-close change on the announcement day, split into expected rates and term premium; the dot is the total.</p>{{ fig_split|safe }}</div>
   </section>
+{% endif %}
 
+{% if page == "meetings" %}
+  <section id="scenario">
+    <div class="kicker">Scenarios</div>
+    <h2>What has a surprise like this done before?</h2>
+    <p class="sub">Size a hypothetical surprise and read off the historical average response, all meetings since 1990. Linear in the
+    shock; point estimates only, so treat it as a base rate, not a forecast.</p>
+    <div class="card">
+      <div class="tabs" id="scen-tabs"><button class="on" data-set="gss" type="button">Target vs path</button><button data-set="jk" type="button">Policy vs information</button></div>
+      <div class="scen-controls">
+        <div class="field"><label id="lab-a" for="scen-a"></label><input id="scen-a" type="number" step="1" value="0"></div>
+        <div class="field"><label id="lab-b" for="scen-b"></label><input id="scen-b" type="number" step="1" value="10"></div>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div id="scen-out"></div>
+    </div>
+  </section>
+{% endif %}
+
+{% if page == "data" %}
+  <section id="curve">
+    <div class="kicker">The curve today</div>
+    <h2>The 10-year and its two pieces, every day since 1961</h2>
+    <p class="sub">Each fitted yield is expected short rates plus term premium, from the Adrian, Crump and Moench model, re-estimated
+    on every update. Pick a range; the vertical rules mark episodes worth knowing.</p>
+    <div class="card">{{ fig_history|safe }}</div>
+    <div class="grid-2" style="margin-top:14px">
+      <div class="card"><h3>The curve today</h3><p class="note">Yield and expected short rates by maturity; the shaded gap is the term premium</p>{{ fig_curve|safe }}</div>
+      <div class="card"><h3>Across the curve</h3><p class="note">Levels in %, one-month change in bp</p>
+        <table>
+          <tr><th class="l">Tenor</th><th>Yield</th><th>Expected</th><th>Term prem.</th><th>TP 1m</th></tr>
+          {% for r in curve %}
+          <tr><td class="l strong">{{ r.tenor }}</td><td>{{ "%.2f"|format(r.y) }}</td><td>{{ "%.2f"|format(r.rn) }}</td>
+          <td>{{ "%.2f"|format(r.tp) }}</td><td>{{ "%+.1f"|format(r.tp_d21) }}</td></tr>
+          {% endfor %}
+        </table>
+        <p class="note" style="margin-top:12px">Term premium share of the 10y: <b>{{ "%.0f"|format(tp_share) }}%</b>.</p>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+{% if page == "data" %}
   <section id="responses">
-    <div class="kicker">08 · Every response</div>
+    <div class="kicker">Every response</div>
     <h2>Every series, every kind of shock, every era</h2>
     <p class="sub">The average response of each series to a 10bp shock, from the day of the meeting to three months later.
     Pick the series, the pair of shocks and the period. Shaded: 90% intervals.</p>
@@ -509,46 +606,15 @@
       </details>
     </div>
   </section>
+{% endif %}
 
-  <section id="curve">
-    <div class="kicker">09 · The curve today</div>
-    <h2>The 10-year and its two pieces, every day since 1961</h2>
-    <p class="sub">Each fitted yield is expected short rates plus term premium, from the Adrian, Crump and Moench model, re-estimated
-    on every update. Pick a range; the vertical rules mark episodes worth knowing.</p>
-    <div class="card">{{ fig_history|safe }}</div>
-    <div class="grid-2" style="margin-top:14px">
-      <div class="card"><h3>The curve today</h3><p class="note">Yield and expected short rates by maturity; the shaded gap is the term premium</p>{{ fig_curve|safe }}</div>
-      <div class="card"><h3>Across the curve</h3><p class="note">Levels in %, one-month change in bp</p>
-        <table>
-          <tr><th class="l">Tenor</th><th>Yield</th><th>Expected</th><th>Term prem.</th><th>TP 1m</th></tr>
-          {% for r in curve %}
-          <tr><td class="l strong">{{ r.tenor }}</td><td>{{ "%.2f"|format(r.y) }}</td><td>{{ "%.2f"|format(r.rn) }}</td>
-          <td>{{ "%.2f"|format(r.tp) }}</td><td>{{ "%+.1f"|format(r.tp_d21) }}</td></tr>
-          {% endfor %}
-        </table>
-        <p class="note" style="margin-top:12px">Term premium share of the 10y: <b>{{ "%.0f"|format(tp_share) }}%</b>.</p>
-      </div>
-    </div>
-  </section>
 
-  <section id="scenario">
-    <div class="kicker">10 · Scenarios</div>
-    <h2>What has a surprise like this done before?</h2>
-    <p class="sub">Size a hypothetical surprise and read off the historical average response, all meetings since 1990. Linear in the
-    shock; point estimates only, so treat it as a base rate, not a forecast.</p>
-    <div class="card">
-      <div class="tabs" id="scen-tabs"><button class="on" data-set="gss" type="button">Target vs path</button><button data-set="jk" type="button">Policy vs information</button></div>
-      <div class="scen-controls">
-        <div class="field"><label id="lab-a" for="scen-a"></label><input id="scen-a" type="number" step="1" value="0"></div>
-        <div class="field"><label id="lab-b" for="scen-b"></label><input id="scen-b" type="number" step="1" value="10"></div>
-        <div class="presets" id="presets"></div>
-      </div>
-      <div id="scen-out"></div>
-    </div>
-  </section>
 
+
+
+{% if page == "methods" %}
   <section id="validation">
-    <div class="kicker">11 · Validation</div>
+    <div class="kicker">Validation</div>
     <h2>Both building blocks match the published series</h2>
     <p class="sub">The term premium model and the FOMC shocks are rebuilt from scratch and checked against the NY Fed's published
     term premium and Jarocinski and Karadi's published shocks on every update.</p>
@@ -560,9 +626,11 @@
     </div>
     {% if fig_valid %}<div class="card" style="margin-top:14px"><h3>10y term premium: this project vs the NY Fed</h3><p class="note">Monthly, since 1961. The two lines sit on top of each other.</p>{{ fig_valid|safe }}</div>{% endif %}
   </section>
+{% endif %}
 
+{% if page == "methods" %}
   <section id="glossary">
-    <div class="kicker">12 · Glossary</div>
+    <div class="kicker">Glossary</div>
     <div class="card" style="margin-top:12px">
       <dl class="gloss">
         <dt>Expected short rates</dt><dd>The average overnight rate the market expects over a bond's life. Moves with the Fed's expected policy path.</dd>
@@ -581,6 +649,28 @@
       </dl>
     </div>
   </section>
+{% endif %}
+{% if page == "overview" %}
+  <section id="map">
+    <div class="kicker">The rest of the story</div>
+    <h2>Six more pages, one question each</h2>
+    <div class="map">
+      {% for p in pages[1:] %}
+      <a class="card mapcard" href="{{ p.file }}">
+        <div class="mk">{{ p.n }} · {{ p.nav }}</div>
+        <div class="mq">{{ p.question }}</div>
+        <div class="ma">{{ p.answer }}</div>
+        <div class="mgo">Open &rarr;</div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+  <nav class="pager" aria-label="Previous and next page">
+    {% if prev %}<a class="card" href="{{ prev.file }}"><span>&larr; Previous</span><b>{{ prev.nav }}</b></a>{% else %}<span></span>{% endif %}
+    {% if next %}<a class="card nx" href="{{ next.file }}"><span>Next &rarr;</span><b>{{ next.nav }}</b><em>{{ next.question }}</em></a>{% endif %}
+  </nav>
 </main>
 
 <footer><div class="wrap">
@@ -596,6 +686,7 @@ const FONT = {{ font|tojson }};
 let C = LIGHT;
 const fmt = (v, d = 1) => (v >= 0 ? "+" : "") + v.toFixed(d);
 const CFG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d", "zoomIn2d", "zoomOut2d"]};
+const UNITS = {{ units|tojson }};
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 
 function baseLayout(h) {
@@ -654,6 +745,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
   });
 })();
 
+{% if page == "meetings" %}
 // ---- meeting explorer
 const MEETINGS = {{ meetings_json|safe }};
 const sel = document.getElementById("m-select");
@@ -696,10 +788,11 @@ const shocksEl = document.getElementById("fig-shocks");
 if (shocksEl) shocksEl.on("plotly_click", ev => { const d = ev.points[0].customdata;
   if (d) { showMeeting(d); document.getElementById("explore").scrollIntoView(); } });
 
+{% endif %}
+{% if page == "data" %}
 // ---- every response
 const EXP = {{ explore_json|safe }};
 const EXP_LABELS = {{ explore_labels|tojson }};
-const UNITS = {{ units|tojson }};
 const PAIRS = {gss: [["target", "Target: today's rate"], ["path", "Path: guidance"]],
                jk: [["MP_median", "Monetary policy shock"], ["CBI_median", "Information shock"]]};
 const rOut = document.getElementById("r-outcome");
@@ -727,8 +820,11 @@ rOut.addEventListener("change", drawResponses);
   document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle("on", x === b)); set(b.dataset.v); drawResponses(); })));
 
-window.redrawDynamic = () => { drawMeeting(); drawResponses(); };
+{% endif %}
+window.redrawDynamic = () => { if (typeof drawMeeting === "function") drawMeeting();
+  if (typeof drawResponses === "function") drawResponses(); };
 
+{% if page == "meetings" %}
 // ---- scenario tool
 const SCEN = {{ scen_json|safe }};
 const LABEL_LIST = {{ labels|tojson }};
@@ -767,7 +863,11 @@ document.querySelectorAll("#scen-tabs button").forEach(b => b.addEventListener("
 ["scen-a", "scen-b"].forEach(id => document.getElementById(id).addEventListener("input", renderScen));
 renderScen();
 
+{% endif %}
 applyTheme();
+// keep the current page's tab in view on narrow screens
+(function () { const on = document.querySelector(".pages a.on"); if (!on) return;
+  const bar = on.parentElement; bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; })();
 </script>
 </body>
 </html>
