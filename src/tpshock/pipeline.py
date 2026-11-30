@@ -210,6 +210,62 @@ def transmission():
     log.info("transmission done: %s meetings", len(table))
 
 
+def strategies(n_perm: int = 10000):
+    """The trading suite (tpshock.strategy.suite): real-time signals, every strategy, permutation tests.
+    Writes the files the dashboard's 'Can you trade it?' section reads."""
+    from tpshock.strategy import suite
+    from tpshock.strategy.__main__ import load_panel
+    from tpshock.strategy.realtime import realtime_signals
+
+    panel = load_panel()
+    shocks = pd.read_csv(P / "shocks.csv", index_col=0, parse_dates=True)
+    rt = realtime_signals(fomc.load_surprises())
+    rt.to_csv(P / "signals_realtime.csv")
+    sup_file = config.ROOT / "data" / "reference" / "supply_monthly.csv"
+    sup = pd.read_csv(sup_file, index_col=0, parse_dates=True) if sup_file.exists() else None
+    summ, trades, blend, nulls, ev = suite.evaluate(panel, shocks, rt, sup, n_perm=n_perm)
+
+    meta_rows = {st.key: {"name": st.name, "idea": st.idea, "family": st.family, "expect": st.expect,
+                          "hold": str(st.hold)} for st in suite.STRATEGIES}
+    meta_rows["blend"] = {"name": "Blend of the main ideas", "idea": "Equal-weight average of: " + ", ".join(
+        meta_rows[k]["name"] for k in suite.BLEND) + ".", "family": False, "expect": "works", "hold": "mixed"}
+    summ = summ.merge(pd.DataFrame(meta_rows).T.rename_axis("key").reset_index(), on="key", how="left")
+    summ.round(5).to_csv(P / "strategy_suite.csv", index=False)
+
+    tr = [t.assign(key=k)[["key", "signal", "hold", "zero10", "ust10"]] for k, t in trades.items() if not t.empty]
+    tr += [pd.DataFrame({"key": "blend", "signal": np.nan, "hold": np.nan, "zero10": blend["zero10"],
+                         "ust10": blend["ust10"]})]
+    pd.concat(tr).rename_axis("date").round(3).to_csv(P / "strategy_suite_trades.csv")
+
+    perm = {}
+    for k, v in nulls.items():
+        counts, edges = np.histogram(v["null"], bins=60)
+        perm[k] = {"p": v["p"], "counts": counts.tolist(), "edges": np.round(edges, 2).tolist()}
+    # the main strategy at every holding period (all with the same real-time signal)
+    import dataclasses
+
+    from tpshock.strategy.suite import forward_returns
+    from tpshock.strategy.suite import run as run_strategy
+    R = forward_returns(panel, ev)
+    main = next(st for st in suite.STRATEGIES if st.key == "rt_sign")
+    hold_curve = []
+    for h in suite.HORIZONS:
+        t = run_strategy(dataclasses.replace(main, hold=h), ev, R).loc["2008":]
+        st_ = suite.stats(t.zero10)
+        hold_curve.append({"hold": h, "mean_bp": round(st_["mean_bp"], 2), "t": round(st_["t"], 2),
+                           "trades": st_["trades"], "hit": round(st_["hit"], 3)})
+    post = ev.loc["2008":]
+    meta = {"hold_curve": hold_curve, "hold": suite.HOLD, "cost_bp": suite.COST, "live_from": suite.LIVE_FROM,
+            "n_perm": n_perm,
+            "n_family": int(sum(st.family for st in suite.STRATEGIES)),
+            "rt_corr": round(float(post[["path_rt", "path"]].corr().iloc[0, 1]), 4),
+            "rt_sign_agree": round(float((np.sign(post.path_rt) == np.sign(post.path)).mean()), 4),
+            "raw_sign_agree": round(float((np.sign(post.path_raw) == np.sign(post.path)).mean()), 4),
+            "perm": perm}
+    (P / "strategy_meta.json").write_text(json.dumps(meta))
+    log.info("strategies done: %d strategies, %d permutations", len(trades), n_perm)
+
+
 def run_all(skip_fetch: bool = False):
     if not skip_fetch:
         fetch()
@@ -217,5 +273,6 @@ def run_all(skip_fetch: bool = False):
     identify_shocks()
     validate_term_premium()
     transmission()
+    strategies()
     from tpshock.site.build import build
     build()

@@ -89,6 +89,17 @@
   .grid-2 > .card, .grid-2e > .card, .grid-4 > .card { margin-top: 0; }
   .divider { margin: 88px 0 0; padding-top: 28px; border-top: 1px solid var(--grid); }
   .narrow-only { display: none; }
+  .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .grid-6 > .card { margin-top: 0; }
+  .kpi { padding: 14px 16px; }
+  .kpi .kl { font-size: 12px; color: var(--ink2); font-weight: 500; }
+  .kpi .kv { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin: 2px 0; }
+  .kpi .kc { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  ol.checks { margin: 10px 0 0; padding-left: 20px; columns: 2; column-gap: 36px; font-size: 13px; color: var(--ink2); }
+  ol.checks li { break-inside: avoid; margin-bottom: 10px; }
+  ol.checks b { color: var(--ink); }
+  code { font-size: 12px; background: var(--page); padding: 1px 5px; border-radius: 4px; }
+
   .divider .kicker { color: var(--muted); }
 
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -164,6 +175,7 @@
 
   @media (max-width: 980px) {
     .hero, .today, .grid-2, .grid-2e, .grid-4, footer .wrap, .tile.read ul { grid-template-columns: 1fr; }
+    .grid-6 { grid-template-columns: 1fr 1fr; } ol.checks { columns: 1; }
     .today { margin-top: -60px; } .answer { border-left: 0; padding-left: 0; }
     dl.gloss { grid-template-columns: 1fr; } dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
     .nav a:not(.keep) { display: none; }
@@ -181,7 +193,7 @@
     <div class="brand">Fed guidance and the term premium</div>
     <nav class="nav">
       <a href="#finding">The finding</a><a href="#robust">Does it hold?</a><a href="#single">One meeting</a>
-      <a href="#supply">Supply</a><a href="#explore">Explore</a><a href="#curve">Curve today</a>
+      <a href="#supply">Supply</a><a href="#trade">Trading</a><a href="#explore">Explore</a><a href="#curve">Curve today</a>
       <button class="btn" id="theme-btn" type="button" aria-label="Switch light or dark mode">Dark</button>
       <a class="btn keep" href="{{ repo_url }}">GitHub</a>
     </nav>
@@ -363,10 +375,95 @@
   </section>
   {% endif %}
 
+
+  {% if trade %}
+  <section id="trade">
+    <div class="kicker">06 · Can you trade it?</div>
+    <h2>{{ trade.headline }}</h2>
+    <p class="sub">Predictable yields aren't the same as predictable returns: some of any move is already priced into the
+    curve. So every trade here earns its excess return over the T-bill, entered at the close of the meeting day, using a
+    guidance surprise rebuilt from earlier meetings only, after costs. Below: the main strategy, fixed in advance, then
+    every other idea tested, including the ones that failed.</p>
+    <div class="grid-6">
+      {% for label, value, cap in trade.tiles %}
+      <div class="card kpi"><div class="kl">{{ label }}</div><div class="kv">{{ value }}</div><div class="kc">{{ cap }}</div></div>
+      {% endfor %}
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>The track record: one trade per meeting since 2008</h3>
+      <p class="note">Short a 10-year zero after a hawkish guidance surprise, long after a dovish one, held 20 trading days.
+      Each step is one trade. The shaded zone on the right is where live results will appear.</p>
+      {{ trade.fig_cum|safe }}
+      <p class="takeaway">The same rule using only public data (the 2-year's move on the day, from FRED) ends near
+      <b>{{ "%+.0f"|format(trade.pub.total_bp / 100) }}%</b>: the daily 2-year mixes the Fed surprise with everything
+      else that day, so the edge needs the 30-minute measure. Before 2008 the main rule lost
+      <b>{{ "%+.0f"|format(trade.pre.mean_bp) }}bp</b> per trade, which is what it should do in an era with no effect.</p>
+    </div>
+
+    {% if trade.fig_perm %}
+    <div class="card">
+      <h3>Is it luck? The real strategy against {{ "{:,}".format(trade.meta.n_perm) }} shuffled versions of itself</h3>
+      {{ trade.fig_perm|safe }}
+      <p class="takeaway">{{ trade.perm_note }}</p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Every strategy tried, ranked</h3>
+      <p class="note">Dark blue: clears the bar for testing {{ trade.meta.n_family }} ideas at once (Holm-adjusted p
+      below 0.05). Light blue: borderline (0.05 to 0.10). Grey: doesn't. Hollow: a contrast we expected to
+      fail. Below the line: references, not counted as attempts. Hover a dot for the idea behind it.</p>
+      <div class="wide-only">{{ trade.fig_all|safe }}</div>
+      <div class="narrow-only">{{ trade.all_short|safe }}</div>
+      <p class="takeaway">The look-ahead in the research version was worth about
+      <b>{{ "%+.0f"|format(trade.look_bp - trade.main.mean_bp) }}bp</b> per trade: the real-time signal agrees in sign with
+      it at {{ "%.0f"|format(100 * trade.meta.rt_sign_agree) }}% of meetings. Ideas that didn't survive: scaling down in volatile
+      markets (big surprises come in volatile markets), trading only underreactions (overreactions did as well), and the
+      balance-sheet filter.</p>
+      <details class="tv wide-only"><summary>Table view: every strategy, with deflated Sharpe ratios</summary>
+        <p class="note">Shuffle p: the permutation test above. Holm p: adjusted for testing the whole family. Deflated
+        Sharpe: the probability the true Sharpe ratio beats what the best of {{ trade.meta.n_family }} random strategies
+        would show; 0.95 or more would be strong evidence.</p>{{ trade.all_table|safe }}</details>
+    </div>
+
+    <div class="grid-2e" style="margin-top:14px">
+      <div class="card"><h3>Does it last? Average per trade, by period</h3>
+        <p class="note">bp of price per trade on a 10-year zero. A strategy that only worked in one period would show
+        dots far apart; the guidance strategies lose before 2008 and make money in both later periods.</p>
+        <div class="wide-only">{{ trade.fig_periods|safe }}</div>
+        <div class="narrow-only">{{ trade.periods_short|safe }}</div></div>
+      <div class="card"><h3>How long to hold</h3>
+        <p class="note">The main rule at each holding period; 20 days was fixed in advance.</p>
+        {{ trade.fig_hold|safe }}
+        <p class="takeaway">Most of the edge comes in the first two weeks: <b>{{ "%+.0f"|format(trade.hold10.mean_bp) }}bp</b>
+        (t {{ "%.1f"|format(trade.hold10.t) }}) at 10 days. By 60 days it's gone ({{ "%.0f"|format(trade.hold60.mean_bp|round|abs) if (trade.hold60.mean_bp|round) == 0 else "%+.0f"|format(trade.hold60.mean_bp) }}bp),
+        matching the term premium response fading.</p></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Year by year</h3>
+      <p class="note">The main strategy's total per calendar year, % of notional.</p>
+      {{ trade.fig_years|safe }}
+      <p class="takeaway">{{ trade.years_note }}</p>
+    </div>
+
+    <div class="card">
+      <h3>How the backtest avoids fooling itself</h3>
+      <ol class="checks">
+        {% for title, text in trade.checklist %}<li><b>{{ title }}.</b> {{ text }}</li>{% endfor %}
+      </ol>
+      <p class="note" style="margin-top:10px">The 10-year zero is priced off the Fed's fitted curve, and a second version
+      uses the 10-year Treasury yield (FRED DGS10); neither is a futures return. Results for both are in the repo, from
+      <code>python -m tpshock.strategy</code>.</p>
+    </div>
+  </section>
+  {% endif %}
+
   <div class="divider"><div class="kicker">Tools and reference</div></div>
 
   <section id="explore" style="margin-top:28px">
-    <div class="kicker">06 · Explore</div>
+    <div class="kicker">07 · Explore</div>
     <h2>Any meeting since 1994</h2>
     <p class="sub">A hawkish surprise that sends stocks down is a <b>monetary policy shock</b>; one that sends stocks up is an
     <b>information shock</b>, the market reading the Fed as more upbeat on the economy. Pick a meeting, or click a bar in the timeline.</p>
@@ -388,7 +485,7 @@
   </section>
 
   <section id="responses">
-    <div class="kicker">07 · Every response</div>
+    <div class="kicker">08 · Every response</div>
     <h2>Every series, every kind of shock, every era</h2>
     <p class="sub">The average response of each series to a 10bp shock, from the day of the meeting to three months later.
     Pick the series, the pair of shocks and the period. Shaded: 90% intervals.</p>
@@ -414,7 +511,7 @@
   </section>
 
   <section id="curve">
-    <div class="kicker">08 · The curve today</div>
+    <div class="kicker">09 · The curve today</div>
     <h2>The 10-year and its two pieces, every day since 1961</h2>
     <p class="sub">Each fitted yield is expected short rates plus term premium, from the Adrian, Crump and Moench model, re-estimated
     on every update. Pick a range; the vertical rules mark episodes worth knowing.</p>
@@ -435,7 +532,7 @@
   </section>
 
   <section id="scenario">
-    <div class="kicker">09 · Scenarios</div>
+    <div class="kicker">10 · Scenarios</div>
     <h2>What has a surprise like this done before?</h2>
     <p class="sub">Size a hypothetical surprise and read off the historical average response, all meetings since 1990. Linear in the
     shock; point estimates only, so treat it as a base rate, not a forecast.</p>
@@ -451,7 +548,7 @@
   </section>
 
   <section id="validation">
-    <div class="kicker">10 · Validation</div>
+    <div class="kicker">11 · Validation</div>
     <h2>Both building blocks match the published series</h2>
     <p class="sub">The term premium model and the FOMC shocks are rebuilt from scratch and checked against the NY Fed's published
     term premium and Jarocinski and Karadi's published shocks on every update.</p>
@@ -465,7 +562,7 @@
   </section>
 
   <section id="glossary">
-    <div class="kicker">11 · Glossary</div>
+    <div class="kicker">12 · Glossary</div>
     <div class="card" style="margin-top:12px">
       <dl class="gloss">
         <dt>Expected short rates</dt><dd>The average overnight rate the market expects over a bond's life. Moves with the Fed's expected policy path.</dd>

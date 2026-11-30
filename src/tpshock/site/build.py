@@ -648,8 +648,12 @@ def build(out_dir: Path = config.SITE_OUT):
         refunding = fig_refunding(rev)
         refunding_stats = refunding_text(rev, res, hl) if res else None
 
+    from tpshock.site import trading
+    trade = trading.section(P)
+
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     html = env.get_template("index.html").render(
+        trade=trade,
         updated=datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         last_date=daily.index[-1].strftime("%d %b %Y"), n_meetings=len(fomc_days), hl=hl,
         tiles=tiles, tp_share=100 * daily.tp120.iloc[-1] / daily.y120.iloc[-1], curve=curve,

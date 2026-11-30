@@ -279,6 +279,29 @@ Code: [`src/tpshock/supply/`](../src/tpshock/supply/)
 
 ---
 
+## 7. Trading tests
+
+### Real-time signals
+At each meeting *t* the target/path rotation is re-estimated on meetings before *t* only (expanding window,
+40 meetings minimum), and the path surprise for *t* is computed with those loadings and that period's
+scaling. The model-free version is `ED4 - b * MP1`, with `b` the slope from earlier meetings. The
+underreaction residual is the 10-year futures move on the day minus the past-only slope times the path
+surprise. A test checks that changing any future meeting leaves every earlier signal unchanged.
+
+### Returns
+Excess return on a zero of maturity *T* held *h* days: `T*y_T(t) - (T-h)*y_{T-h}(t+h) - bill*h`, with the
+shorter yield interpolated off the fitted curve. Costs are 0.25bp of yield per side, times duration.
+
+### Inference
+- **Permutation test.** Shuffle the signals across the same trades 10,000 times, keeping returns and costs,
+  and count how often the shuffled mean beats the actual one. The null is not centred at zero (about -8bp)
+  because bonds rallied after the typical meeting and every trade pays costs, so this is a fairer test than
+  t > 2.
+- **Holm.** The 13 family strategies are adjusted together, stepping down from the smallest p-value.
+- **Deflated Sharpe ratio** (Bailey and Lopez de Prado, 2014). The probability that the true Sharpe is
+  above zero, given the number of strategies tried, the spread of their Sharpes, and each strategy's skew
+  and kurtosis.
+
 ## References
 
 - Adrian, T., Crump, R. and Moench, E. (2013). Pricing the term structure with linear regressions. *Journal of Financial Economics* 110(1).
@@ -289,3 +312,5 @@ Code: [`src/tpshock/supply/`](../src/tpshock/supply/)
 - Jarocinski, M. and Karadi, P. (2020). Deconstructing monetary policy surprises: the role of information shocks. *AEJ: Macroeconomics* 12(2).
 - Greenwood, R. and Vayanos, D. (2014). Bond supply and excess bond returns. *Review of Financial Studies* 27(3).
 - Jorda, O. (2005). Estimation and inference of impulse responses by local projections. *American Economic Review* 95(1).
+- Bailey, D. and Lopez de Prado, M. (2014). The deflated Sharpe ratio. *Journal of Portfolio Management* 40(5).
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2).

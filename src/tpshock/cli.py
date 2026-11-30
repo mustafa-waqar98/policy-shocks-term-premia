@@ -13,6 +13,7 @@ def main():
         "validate": pipeline.validate_term_premium,
         "shocks": pipeline.identify_shocks,
         "transmit": pipeline.transmission,
+        "strategy": pipeline.strategies,
         "site": lambda: __import__("tpshock.site.build", fromlist=["build"]).build(),
         "all": pipeline.run_all,
     }

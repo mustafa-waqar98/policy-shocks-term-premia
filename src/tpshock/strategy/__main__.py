@@ -1,12 +1,16 @@
-"""Run the FOMC strategy backtests and print the results.
+"""Run the FOMC trading tests and print the results.
 
-    PYTHONPATH=src python -m tpshock.strategy                 # defaults: hold 20 days, 0.25bp cost per side
-    PYTHONPATH=src python -m tpshock.strategy --hold 10 --cost 0.5 --delay 1
+    PYTHONPATH=src python -m tpshock.strategy                 # the full suite: 15 strategies, real-time signals
+    PYTHONPATH=src python -m tpshock.strategy --perm 2000     # fewer shuffles, faster (p-values move a little)
+    PYTHONPATH=src python -m tpshock.strategy --simple        # the first, simpler backtest (in-sample signals)
+    PYTHONPATH=src python -m tpshock.strategy --simple --hold 10 --cost 0.5 --delay 1
 
-Needs the project's data (run `make all` first). Writes:
-    data/processed/strategy_summary.csv   every rule x instrument x period
-    data/processed/strategy_trades.csv    every trade
-    data/processed/strategy_pnl.png       cumulative P&L of the main rules since 2008
+Needs the project's data (run `make all` first). The suite writes:
+    data/processed/strategy_suite.csv          every strategy x instrument x period, with p-values
+    data/processed/strategy_suite_trades.csv   every trade
+    data/processed/signals_realtime.csv        the signals as they would have looked at each meeting
+    data/processed/strategy_meta.json          extra numbers the dashboard reads
+The simple version writes strategy_summary.csv, strategy_trades.csv and strategy_pnl.png.
 """
 
 import argparse
@@ -78,12 +82,44 @@ def chart(trades, path):
     plt.close(fig)
 
 
+def suite_report(n_perm):
+    from tpshock import pipeline
+    from tpshock.strategy import suite
+    pipeline.strategies(n_perm=n_perm)
+    s = pd.read_csv(P / "strategy_suite.csv")
+    pd.set_option("display.width", 200)
+    fmt = {"mean_bp": "{:+.1f}".format, "t": "{:+.2f}".format, "hit": "{:.0%}".format,
+           "sharpe": "{:.2f}".format, "max_dd_bp": "{:.0f}".format, "perm_p": "{:.3f}".format,
+           "holm_p": "{:.3f}".format, "dsr": "{:.2f}".format}
+    cols = ["name", "trades", "mean_bp", "t", "hit", "sharpe", "max_dd_bp", "perm_p", "holm_p", "dsr"]
+    order = [st.key for st in suite.STRATEGIES] + ["blend"]
+    print(f"FOMC trading suite. Signals use only information available at each meeting. Hold "
+          f"{suite.HOLD} days unless the strategy says otherwise, cost {suite.COST}bp of yield per side, "
+          f"{n_perm:,} shuffles per permutation test. P&L in bp of price per trade.")
+    for inst, iname in [("zero10", "10y zero (model curve)"), ("ust10", "10y Treasury (DGS10)")]:
+        for period in ["2008 on", "2008-2016", "2017 on", "Before 2008", "Live (after the research)"]:
+            d = s[(s.instrument == inst) & (s.period == period)]
+            if d.empty:
+                continue
+            d = d.set_index("key").reindex([k for k in order if k in set(d.key)]).reset_index()
+            show(f"== {iname} | {period}", d, [c for c in cols if c in d], fmt)
+    print("\nperm_p: share of random shuffles of the same signals that did as well. holm_p: perm_p after "
+          "adjusting for testing 13 ideas at once (below 0.05 is the bar). dsr: probability the true Sharpe "
+          "is above zero after allowing for the number of tries, skew and fat tails.")
+    print(f"\nWrote the suite files to {P}. The dashboard section 'Can you trade it?' draws them.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--hold", type=int, default=20, help="trading days to hold each trade (default 20)")
-    ap.add_argument("--cost", type=float, default=0.25, help="cost per side in bp of yield (default 0.25)")
-    ap.add_argument("--delay", type=int, default=0, help="enter this many days after the meeting-day close")
+    ap.add_argument("--simple", action="store_true", help="run the first, simpler backtest instead of the suite")
+    ap.add_argument("--perm", type=int, default=10000, help="shuffles per permutation test (default 10000)")
+    ap.add_argument("--hold", type=int, default=20, help="--simple only: trading days to hold (default 20)")
+    ap.add_argument("--cost", type=float, default=0.25, help="--simple only: cost per side in bp of yield")
+    ap.add_argument("--delay", type=int, default=0, help="--simple only: enter this many days after the meeting")
     a = ap.parse_args()
+    if not a.simple:
+        suite_report(a.perm)
+        return
 
     panel = load_panel()
     shocks = pd.read_csv(P / "shocks.csv", index_col=0, parse_dates=True)

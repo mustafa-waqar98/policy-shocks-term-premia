@@ -22,14 +22,16 @@
 - Strategy backtests on excess returns (`tpshock.strategy`): rules, three instruments, costs, period splits,
   placebo, holding-period and late-entry checks
 
+## Done (v1.3)
+- Trading suite (`tpshock.strategy.suite`): real-time signals, 15 strategies, permutation tests with Holm
+  adjustment, deflated Sharpe ratio, live test from December 2026, and the dashboard section that shows it all
+
 ## Next
 - **Trading test with futures.** Rerun the backtests on Treasury futures returns (TY, US) and intraday
   entry around 2:30pm.
 - **Treasury supply, second pass.** Refunding *surprises* rather than raw size changes (sizes are usually
   signalled a quarter ahead): dealer survey expectations, or the change against the previous statement's
   guidance language. Intraday 10y moves around the 8:30am release, once intraday data is available.
-- **Event volatility.** Option-implied event variance around FOMC and CPI dates vs the realised moves this
-  project measures.
 - **Event volatility.** Option-implied event variance around FOMC and CPI dates vs the realised moves this
   project measures.
 - **Global spillovers** (separate repo). These shocks fed into EM sovereign spreads, FX and capital flows.
