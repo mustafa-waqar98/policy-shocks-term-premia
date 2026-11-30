@@ -294,6 +294,77 @@ def conditions():
     return tab
 
 
+def live(today: pd.Timestamp | None = None):
+    """The live record and the next meeting (tpshock.strategy.live). Writes live.json for the dashboard."""
+    from tpshock.strategy import live as lv
+    from tpshock.strategy.__main__ import load_panel
+    from tpshock.transmission import conditions as cond
+
+    ref = config.ROOT / "data" / "reference"
+    today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
+    panel = load_panel()
+    daily = pd.read_csv(P / "acm_daily.csv", index_col=0, parse_dates=True)
+    rt = pd.read_csv(P / "signals_realtime.csv", index_col=0, parse_dates=True)
+    cal = lv.load_calendar(ref)
+    prov = lv.load_provisional(ref)
+    tbill = fred.load("DTB3")
+    try:
+        be = fred.load("T10YIE")
+    except FileNotFoundError:
+        be = None
+    try:
+        y2 = fred.load("DGS2")
+    except FileNotFoundError:
+        y2 = None
+    sup_file = ref / "supply_monthly.csv"
+    fs = pd.read_csv(sup_file, index_col=0, parse_dates=True).fed_share_of_duration if sup_file.exists() else None
+
+    # volatility state at each live decision, by the same rule as the 'When' page
+    dates = [d for d in cal.index if d >= pd.Timestamp(suite_live_from()) and d <= daily.index[-1]]
+    vol_state = {}
+    if dates:
+        pos = daily.index.searchsorted(dates)
+        ev = pd.DataFrame({"pos": pos, "path": np.nan, "path_rt": np.nan}, index=pd.DatetimeIndex(dates))
+        ev = ev[(ev.pos >= 1) & (ev.pos < len(daily))]
+        st = cond.states(daily, ev, tbill, be, fs)
+        vol_state = {d: (None if pd.isna(v) else bool(v)) for d, v in st.vol_high.items()}
+    trades = lv.live_trades(panel, daily, cal, rt, prov, vol_state, y2)
+
+    summ = pd.read_csv(P / "strategy_suite.csv")
+    m = summ[(summ.key == "rt_sign") & (summ.instrument == "zero10") & (summ.period == "2008 on")].iloc[0]
+    hist = pd.read_csv(P / "strategy_suite_trades.csv", index_col=0, parse_dates=True)
+    h = hist[hist.key == "rt_sign"].zero10.loc["2008":]
+    mu, sd = float(h.mean()), float(h.std())
+    per = pd.read_csv(P / "conditions_meetings.csv", index_col=0, parse_dates=True)
+    cmeta = json.loads((P / "conditions_meta.json").read_text())
+    sizes = rt.loc["2008":].path_rt.abs().dropna()
+    ranges = lv.outcome_ranges(per, sizes, cmeta["now"].get("vol_high"))
+    nxt = lv.upcoming(cal, today)
+    out = {
+        "today": today.strftime("%Y-%m-%d"),
+        "next": None if nxt is None else {"date": nxt["date"].strftime("%Y-%m-%d"), "days": nxt["days"],
+                                          "after": [d.strftime("%Y-%m-%d") for d in nxt["after"]]},
+        "curve_to": daily.index[-1].strftime("%Y-%m-%d"),
+        "surprises_to": pd.to_datetime(rt.index).max().strftime("%Y-%m-%d"),
+        "mu": mu, "sd": sd, "t_needed": lv.trades_for_t(mu, sd), "backtest_trades": int(m.trades),
+        "decisions_per_year": int((cal.decision.astype(str).str.lower() == "true")
+                                  .groupby(cal.index.year).sum().get(today.year + 1, 8)),
+        "cone": lv.cone(mu, sd, 40).round(1).to_dict("list"),
+        "ranges": ranges, "now": cmeta["now"],
+        "trades": [] if trades.empty else json.loads(trades.reset_index().to_json(orient="records",
+                                                                                  date_format="iso")),
+        "plan": lv.plan(ref),
+    }
+    (P / "live.json").write_text(json.dumps(out, indent=2, default=float))
+    log.info("live: %d decisions since %s, next %s", len(trades), suite_live_from(), out["next"])
+    return out
+
+
+def suite_live_from():
+    from tpshock.strategy.suite import LIVE_FROM
+    return LIVE_FROM
+
+
 def run_all(skip_fetch: bool = False):
     if not skip_fetch:
         fetch()
@@ -303,5 +374,6 @@ def run_all(skip_fetch: bool = False):
     transmission()
     strategies()
     conditions()
+    live()
     from tpshock.site.build import build
     build()

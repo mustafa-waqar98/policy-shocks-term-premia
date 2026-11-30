@@ -23,7 +23,7 @@ MAIN = "rt_sign"
 INST = "zero10"
 SHOW_PERIODS = ["Before 2008", "2008-2016", "2017 on"]
 PERIOD_KEYS = ["rt_sign", "rt_sized", "policy_only", "raw_sign", "walk", "blend", "fred_2y"]
-REFERENCE = ["blend", "lookahead", "always_short"]
+REFERENCE = ["blend", "lookahead", "trend", "always_short"]
 
 
 def load(P: Path):
@@ -41,24 +41,39 @@ def _row(summ, key, period="2008 on", inst=INST):
     return d.iloc[0] if len(d) else None
 
 
+def _yrs(s):
+    ys = [y for y in str(s).split(",") if y]
+    return ", ".join(ys[:-1]) + " and " + ys[-1] if len(ys) > 1 else (ys[0] if ys else "")
+
+
 def verdict(summ, meta):
     r = _row(summ, MAIN)
+    allm = _row(summ, MAIN, "All meetings")
     h = r.holm_p
     if h < 0.05:
-        bar = "and only just clears the bar for testing many ideas at once" if h > 0.02 else \
-              "and clears the bar for testing many ideas at once"
+        bar = "clears the bar for testing many ideas"
     elif h < 0.10:
-        bar = "but it's borderline once you account for testing many ideas at once"
+        bar = "is borderline once you allow for testing many ideas"
     else:
-        bar = "but not by enough to rule out luck once you account for testing many ideas"
-    headline = f"Traded in real time, the guidance surprise has made money since 2008, {bar}"
+        bar = "doesn't rule out luck once you allow for testing many ideas"
+    concentrated = r.rest_bp <= 0.25 * r.total_bp
+    flat_all = allm is not None and abs(allm.t) < 1
+    if concentrated and flat_all:
+        headline = ("Since 2008 the guidance trade has made money, but almost all of it in three years, and counted "
+                    "from the 1990s it's roughly flat")
+    elif concentrated:
+        headline = f"Since 2008 the guidance trade has made money, but almost all of it in three years, and it {bar}"
+    else:
+        headline = f"Traded in real time, the guidance surprise has made money since 2008, and it {bar}"
     tiles = [
-        ("Average per trade", f"{r.mean_bp:+.0f}bp", "of price on a 10-year zero, after costs"),
-        ("Right", f"{100 * r.hit:.0f}%", f"of {int(r.trades)} trades"),
-        ("t-statistic", f"{r.t:.1f}", f"shuffle test p {'below 0.01' if r.perm_p < 0.01 else '= ' + fmt_p(r.perm_p)}"),
+        ("Per trade, since 2008", f"{r.mean_yield_bp:+.1f}bp",
+         f"of yield ({r.mean_bp:+.0f}bp of price on a 10-year zero), right {100 * r.hit:.0f}% of the time"),
+        ("t-statistic", f"{r.t:.1f}", f"per trade; {r.t_year:.1f} counting each year once"),
         ("Adjusted for testing", "p < 0.01" if h < 0.01 else f"p = {h:.2f}",
          f"Holm, across {meta['n_family']} strategies"),
-        ("Sharpe ratio", f"{r.sharpe:.2f}", "annualised, about 8 trades a year"),
+        ("Without its best 3 years", f"{r.rest_bp / 100:+.0f}%", f"of notional; {_yrs(r.best3_years)} made it all"),
+        ("Counted from the 1990s", f"{allm.mean_bp:+.0f}bp" if allm is not None else "n/a",
+         f"per trade, t {allm.t:.1f}: no hindsight about where to start" if allm is not None else ""),
         ("Worst drawdown", f"{r.max_dd_bp / 100:.0f}%", "of notional, peak to trough"),
     ]
     return headline, tiles, r
@@ -154,9 +169,12 @@ def fig_strategies(summ, trades, meta):
         adj = "" if is_ref or pd.isna(r.holm_p) else f" · adj. p {fmt_p(r.holm_p)}"
         fig.add_annotation(x=1.0, xref="paper", y=r["name"], xanchor="left", xshift=14, showarrow=False,
                            text=(f"<b>{r.mean_bp:+.0f}</b>" if h < 0.10 else f"{r.mean_bp:+.0f}") +
-                           f"  <span style='color:{T['muted']}'>t {r.t:.1f}{adj}</span>",
+                           f"  <span style='color:{T['muted']}'>t {r.t:.1f}"
+                           f"{'' if pd.isna(r.get('t_year')) else f' · {r.t_year:.1f} by year'}{adj}</span>",
                            font=dict(size=12, color=T["ink"] if h < 0.10 else T["ink2"]))
-        table.append([r["name"], int(r.trades), f"{r.mean_bp:+.0f}", f"{r.t:.1f}", f"{100 * r.hit:.0f}%",
+        table.append([r["name"], int(r.trades), f"{r.mean_bp:+.0f}", f"{r.t:.1f}",
+                      "" if pd.isna(r.get("t_year")) else f"{r.t_year:.1f}",
+                      "" if pd.isna(r.get("rest_bp")) else f"{r.rest_bp / 100:+.0f}%", f"{100 * r.hit:.0f}%",
                       f"{r.sharpe:.2f}", "" if is_ref else fmt_p(r.perm_p),
                       "" if is_ref else fmt_p(r.holm_p),
                       "" if pd.isna(r.dsr) else f"{r.dsr:.2f}", r.idea])
@@ -168,10 +186,11 @@ def fig_strategies(summ, trades, meta):
     fig.update_xaxes(ticksuffix="bp", showgrid=True, gridcolor=T["grid"],
                      title=dict(text="average P&L per trade since 2008, 10-year zero, after costs (90% interval)",
                                 font=dict(size=11, color=T["muted"])))
-    fig.update_layout(margin=dict(l=290, r=190, t=12, b=52))
-    tbl = _table(["Strategy", "Trades", "bp per trade", "t", "Right", "Sharpe", "Shuffle p", "Holm p",
+    fig.update_layout(margin=dict(l=290, r=300, t=12, b=52))
+    tbl = _table(["Strategy", "Trades", "bp per trade", "t", "t, by year", "Without best 3 years", "Right",
+                  "Sharpe", "Shuffle p", "Holm p",
                   "Deflated Sharpe", "Idea"], table)
-    short = _table(["Strategy", "bp", "t", "Holm p"], [[r[0], r[2], r[3], r[7] or "ref."] for r in table])
+    short = _table(["Strategy", "bp", "t", "Holm p"], [[r[0], r[2], r[3], r[9] or "ref."] for r in table])
     return _html(fig, "fig-trade-all"), tbl, short
 
 
@@ -312,5 +331,6 @@ def section(P: Path):
         "fig_hold": fig_hold(meta), "fig_years": years_fig, "years_note": years_note, "checklist": CHECKLIST,
         "main": main, "look_bp": look.mean_bp if look is not None else None, "pub": pub, "meta": meta,
         "hold5": hc.get(5), "hold10": hc.get(10), "hold60": hc.get(60),
-        "pre": _row(summ, MAIN, "Before 2008"),
+        "pre": _row(summ, MAIN, "Before 2008"), "allm": _row(summ, MAIN, "All meetings"),
+        "trend": _row(summ, "trend"),
     }

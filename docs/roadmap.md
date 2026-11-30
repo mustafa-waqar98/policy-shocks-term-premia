@@ -31,7 +31,14 @@
 - When does it work? (`tpshock.transmission.conditions`): the effect and the trade split by seven conditions
   known before each meeting, Holm-adjusted, with a 'right now' panel
 
+## Done (v1.5)
+- Desk-style review of the backtests: year-clustered t-stats, concentration in the best three years, results
+  over all meetings (no start-date hindsight), a trend baseline, P&L in bp of yield
+- Live page and registered plan (`data/reference/live_plan.json`): next decision, outcome ranges for one meeting,
+  two cones for judging the live record, every live decision
+
 ## Next
+- **Treasury futures returns.** Replace the fitted 10-year zero with TY/UXY futures and DV01 sizing.
 - **Trading test with futures.** Rerun the backtests on Treasury futures returns (TY, US) and intraday
   entry around 2:30pm.
 - **Treasury supply, second pass.** Refunding *surprises* rather than raw size changes (sizes are usually

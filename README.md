@@ -102,37 +102,61 @@ ones that fail.
    expected to fail and are in the family anyway.
 8. **A live test.** Meetings from December 2026 on are reported separately and nothing is retuned.
 
-### Results, 10-year zero, 2008 on (bp of price per trade)
+### Results, 10-year zero, 2008 on (bp of price per trade; divide by 10 for bp of yield)
 
-| Strategy | Per trade | t | Right | Holm p |
-|---|---|---|---|---|
-| Guidance surprise, real time (the main strategy) | +45 | 2.0 | 57% | 0.08 |
-| The same, sized by the surprise | +81 | 2.5 | 57% | 0.01 |
-| Walk-forward holding period | +33 | 2.5 | 55% | 0.03 |
-| Policy-type surprises only | +70 | 2.4 | 62% | 0.08 |
-| Raw futures surprise, no model | +42 | 1.8 | 57% | 0.18 |
-| Public data only: follow the 2-year | -4 | -0.2 | 53% | 1.00 |
-| With look-ahead (reference only) | +48 | 2.1 | 57% | |
-| Benchmark: always short | -26 | -1.1 | 43% | |
+| Strategy | Per trade | t | t, by year | Without best 3 years | Holm p |
+|---|---|---|---|---|---|
+| Guidance surprise, real time (the main strategy) | +45 | 2.0 | 1.4 | -1% | 0.08 |
+| The same, sized by the surprise | +81 | 2.5 | 2.0 | +13% | 0.01 |
+| Walk-forward holding period | +33 | 2.5 | 1.5 | +0% | 0.03 |
+| Policy-type surprises only | +70 | 2.4 | 2.0 | +17% | 0.08 |
+| Raw futures surprise, no model | +42 | 1.8 | 1.4 | -6% | 0.18 |
+| Public data only: follow the 2-year | -4 | -0.2 | -0.2 | | 1.00 |
+| Trend: follow the last month (reference) | -23 | -1.0 | -1.1 | | |
+| With look-ahead (reference only) | +48 | 2.1 | 1.6 | | |
+| Benchmark: always short | -26 | -1.1 | -1.2 | | |
 
-What to take from it:
-- **It is borderline, not proven.** The main strategy makes money (+45bp a trade, +67% of notional
-  cumulative since 2008) but after adjusting for 13 tries its p-value is about 0.08. Sizing by the
-  surprise and the walk-forward version clear 0.05; the plain version does not.
-- **Look-ahead was worth little.** The in-sample signal makes +48bp, the real-time one +45bp. The real-time
-  surprise correlates 0.999 with the full-sample one and has the same sign 98% of the time.
+Counted over all meetings since the 1990s, with no hindsight about where to start, the main strategy makes
++7bp a trade (t 0.4).
+
+What to take from it, read the way a trading desk would:
+- **The edge is small next to the noise.** +45bp of price is about 4.5bp of yield per trade, against a
+  typical swing of about 28bp either way. Right 57% of the time.
+- **It is concentrated.** 2008, 2022 and 2023 made more than the whole total; the other 16 years net to a
+  small loss. Counting each year once instead of each trade, the t-stat falls from 2.0 to 1.4. Sizing by the
+  surprise and trading only policy-type surprises hold up better (t of 2.0 by year, still positive without
+  the best three years).
+- **Where it starts is itself hindsight.** The research found the effect starts around 2008, and the backtest
+  starts there. Counted from the 1990s it is roughly flat. Holm adjusts for the 13 strategies, not for
+  choosing the era, the 10-year or the 20-day hold, which came from these same meetings.
+- **It is not momentum.** Following the last month's move in the 10-year on the same days loses money, and
+  its signal is uncorrelated with the guidance signal.
+- **Look-ahead in the signal was worth little.** In-sample +48bp, real time +45bp.
 - **It needs the intraday surprise.** Following the 2-year's close-to-close move, which anyone can do with
-  FRED, makes nothing. The daily move mixes the Fed surprise with everything else that day.
-- **It fails where it should.** Before 2008 every guidance strategy loses money, matching the absence of the
-  effect. Information-type surprises alone make little, as the theory says.
-- **Two ideas from outside the box did not help.** Trading only when the 10-year underreacted on the day
-  does no better than when it overreacted, so this is not simple underreaction. Volatility scaling hurts.
+  FRED, makes nothing.
 - **Most of it comes early.** Held 5 or 10 days it is strongest by t-stat (3.0 and 3.4); by 60 days it is
   gone.
-- **It is lumpy.** Positive in 10 of 19 years, and the best three years make more than the total.
-  Drawdowns reach about 20% of notional on the 10-year zero.
-- The 10-year zero is built from the fitted Fed curve; the DGS10 version uses a par yield with a duration
-  approximation. Neither is a futures return; a desk would check it with Treasury futures.
+- **It is not new.** Hanson and Stein (2015) showed FOMC-day moves in the 2-year carry into distant real
+  forward rates through the term premium. A published effect weakening later is one reading of the post-2017
+  results.
+- **The instrument is a model.** The 10-year zero comes off the fitted Fed curve; the DGS10 version earns
+  less (+31bp). A desk would trade Treasury futures, size by DV01 and pay repo.
+
+## The live test
+
+`tpshock live` (part of `make all`) tracks every FOMC decision from December 2026 under rules registered in
+[`data/reference/live_plan.json`](data/reference/live_plan.json) on 30 November 2026, before the first live
+meeting. The file's git history shows when it was written and any change since. The dashboard's Live page
+shows:
+
+- **What one meeting can tell you.** For a typical guidance surprise (about 2bp), the 20-day term premium
+  move averages a few bp, with 90% of past outcomes spread over roughly ±50bp.
+- **Two cones** for the cumulative live P&L: where it should land if the backtest's edge is real, and if
+  there is none. At this edge about 150 trades, roughly 20 years at the Fed's 7 decisions a year in 2027, are
+  needed before a live result could reach t = 2. The registered failure rule is checkable much sooner.
+- **Every live decision**, with the market's moves on the day. Positions and P&L fill in once the official
+  30-minute surprise is published, about two months after each meeting. Hand-entered provisional surprises
+  (`data/reference/live_surprises.csv`) are shown, labelled, and never counted.
 
 ## When does it work?
 
@@ -155,8 +179,9 @@ Since 2008 (term premium response per 10bp guidance surprise over 20 days; main 
 - **It explains the weak stretch after 2017.** All the meetings from 2016 to 2019 came in calm markets.
 - **The other splits don't clear the bar** (QE, the zero bound, hiking cycles, term premium level, inflation
   compensation, surprise size).
-- **Cautions.** Volatile meetings overlap with the zero bound and QE, so this says when it worked, not why. And the
-  split was found by looking, so the meetings from December 2026 on are the real test.
+- **Cautions.** Volatile meetings since 2008 come mostly from two stretches (2008-11 and 2022-24), so this rests on
+  a couple of episodes. They overlap with the zero bound and QE, so this says when it worked, not why. And the
+  split was found by looking; it is registered as a separate live test.
 
 ## What it is useful for
 
@@ -235,6 +260,7 @@ PYTHONPATH=src python -m tpshock.supply build
 - Gurkaynak, R., Sack, B. and Wright, J. (2007). The U.S. Treasury yield curve: 1961 to the present. *Journal of Monetary Economics* 54(8).
 - Hanson, S. and Stein, J. (2015). Monetary policy and long-term real rates. *Journal of Financial Economics* 115(3).
 - Jarocinski, M. and Karadi, P. (2020). Deconstructing monetary policy surprises: the role of information shocks. *AEJ: Macroeconomics* 12(2).
+- Hanson, S. and Stein, J. (2015). Monetary policy and long-term real rates. *Journal of Financial Economics* 115(3).
 - Bailey, D. and Lopez de Prado, M. (2014). The deflated Sharpe ratio. *Journal of Portfolio Management* 40(5).
 - Jorda, O. (2005). Estimation and inference of impulse responses by local projections. *American Economic Review* 95(1).
 - Nakamura, E. and Steinsson, J. (2018). High-frequency identification of monetary non-neutrality. *Quarterly Journal of Economics* 133(3).

@@ -574,6 +574,10 @@ def explore_data(eras):
 
 PAGES = [
     dict(key="overview", file="index.html", nav="Overview", title="", lede="", question="", answer=""),
+    dict(key="live", file="live.html", nav="Live", title="The next meeting, and the live test",
+         question="What to watch at the next meeting?",
+         lede="What one meeting can and can't tell you, and how the strategy will be judged on meetings it has "
+              "never seen, by rules written down before they happened."),
     dict(key="evidence", file="evidence.html", nav="Evidence", title="How solid is the finding?",
          question="Where does it land, and does it hold up?",
          lede="Which part of the curve moves, whether the result survives the usual objections, and how often it "
@@ -696,9 +700,10 @@ def build(out_dir: Path = config.SITE_OUT):
         refunding = fig_refunding(rev)
         refunding_stats = refunding_text(rev, res, hl) if res else None
 
-    from tpshock.site import trading, when
+    from tpshock.site import live, trading, when
     trade = trading.section(P)
     wh = when.section(P)
+    lv = live.section(P)
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     env.filters["p"] = fmt_p
@@ -708,6 +713,9 @@ def build(out_dir: Path = config.SITE_OUT):
         "evidence": "It lands in real rates far out the curve, survives the usual objections, and at a single "
                     "meeting it's a tilt, not a sure thing.",
         "why": refunding_stats["headline"] if refunding_stats else "Treasury's issuance data, tested against it.",
+        "live": (f"Next decision {lv['next_long']}. One meeting is close to a coin flip; the live record will take "
+                 f"years to say much, and it's set up so it can't be fudged.") if lv and lv["next"] else
+                "The live record, judged by rules written down in advance.",
         "when": wh["headline"] if wh else "The effect split by market conditions.",
         "trading": trade["headline"] if trade else "Backtests on excess returns, net of costs.",
         "meetings": "Every announcement since 1994, what followed it, and a tool for hypothetical surprises.",
@@ -719,7 +727,7 @@ def build(out_dir: Path = config.SITE_OUT):
     template = env.get_template("index.html")
     out_dir.mkdir(parents=True, exist_ok=True)
     common = dict(
-        trade=trade, wh=wh,
+        trade=trade, wh=wh, lv=lv,
         updated=datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         last_date=daily.index[-1].strftime("%d %b %Y"), n_meetings=len(fomc_days), hl=hl,
         tiles=tiles, tp_share=100 * daily.tp120.iloc[-1] / daily.y120.iloc[-1], curve=curve,

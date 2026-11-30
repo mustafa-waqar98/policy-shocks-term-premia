@@ -66,6 +66,7 @@
   .nowgrid .kv { font-size: 20px; }
   .nowgrid .strong { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
   .nowgrid .kc b { color: var(--ink); }
+  .empty { font-size: 15px; color: var(--ink2); margin: 4px 0 0; }
   .pager em { font-style: normal; font-size: 13px; color: var(--ink2); }
   .nav a { color: #c9d6e6; font-size: 13px; font-weight: 500; }
   .nav a:hover { color: #fff; text-decoration: none; }
@@ -302,6 +303,81 @@
 {% endif %}
 
   {% if fig_real %}
+{% if page == "live" and lv %}
+  <section id="live-now">
+    <div class="kicker">Where things stand</div>
+    <h2>{% if lv.next %}The next decision is {{ lv.next_long }}{% else %}No decision scheduled yet{% endif %}</h2>
+    <div class="grid-4" style="margin-top:18px">
+      {% for name, big, cap in lv.tiles %}
+      <div class="card kpi"><div class="kl">{{ name }}</div><div class="kv">{{ big }}</div><div class="kc">{{ cap }}</div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="live-one">
+    <div class="kicker">What one meeting can tell you</div>
+    <h2>Not much: a typical surprise shifts the odds, it doesn't set the outcome</h2>
+    <p class="sub">The 20-day move in the 10-year term premium after a hawkish guidance surprise, from every meeting
+    since 2008. The dot is the average response to a surprise that size; the bar holds 90% of what actually
+    happened. A dovish surprise is the mirror image. Half of all guidance surprises are smaller than
+    {{ "%.0f"|format(lv.sizes.median) }}bp.</p>
+    <div class="card">
+      <div class="wide-only">{{ lv.fig_ranges|safe }}</div>
+      <div class="narrow-only">{{ lv.ranges_table|safe }}</div>
+      <p class="takeaway">For a typical surprise the expected move is <b>{{ "%+.0f"|format(lv.R.rows.typical.mid) }}bp</b>,
+      but anything from {{ "%+.0f"|format(lv.R.rows.typical.lo) }} to {{ "%+.0f"|format(lv.R.rows.typical.hi) }}bp is normal.
+      At past meetings {% if lv.vol is not none %}in {{ "volatile" if lv.vol else "calm" }} markets {% endif %}the term premium
+      went the way of the surprise <b>{{ "%.0f"|format(100 * lv.R.share_right) }}%</b> of the time
+      ({{ "%.0f"|format(100 * lv.R_all.share_right) }}% across all meetings). A lean, not a call: on a desk this is a reason
+      to tilt a position, not to put one on.</p>
+      <details class="tv wide-only"><summary>Table view</summary>{{ lv.ranges_table|safe }}</details>
+    </div>
+  </section>
+
+  <section id="live-cone">
+    <div class="kicker">How the live test will be judged</div>
+    <h2>It can rule the edge out long before it can prove it</h2>
+    <p class="sub">The backtest made about {{ "%.1f"|format(lv.mu_yield) }}bp of yield per trade, against a typical swing of
+    {{ "%.0f"|format(lv.sd_yield) }}bp either way. The blue cone is where 90% of live records should land if that edge is real;
+    the grey one, if there is no edge at all. They overlap for a long time.</p>
+    <div class="card">
+      {{ lv.fig_cone|safe }}
+      <p class="takeaway">To reach the usual bar (t of 2) on live trades alone takes about <b>{{ lv.t_needed }} trades</b>, which
+      is roughly <b>{{ "%.0f"|format(lv.years_needed) }} years</b> at {{ lv.per_year }} decisions a year. So the useful question
+      for the next few years is the other one: does the record fall out of the blue cone? The registered rule says the edge
+      is gone if, after {{ lv.n_fail }} trades, the record is below {{ "%+.0f"|format(lv.fail_lo) }}% of notional.</p>
+    </div>
+  </section>
+
+  <section id="live-record">
+    <div class="kicker">Every live decision</div>
+    <h2>The record so far</h2>
+    <p class="sub">Each decision from December 2026 appears the morning after, with what the market did on the day
+    (daily closes through {{ lv.curve_to }}). The position and P&L fill in once the official 30-minute surprise is
+    published, about two months later. Nothing is entered at a price the strategy couldn't have had.</p>
+    <div class="card">
+      {% if lv.table %}{{ lv.table|safe }}{% else %}
+      <p class="empty">No live decisions yet. {% if lv.next %}The {{ lv.next_long }} decision will appear here the morning
+      after{% if lv.after %}, then {{ lv.after|join(", ") }}{% endif %}.{% endif %}</p>{% endif %}
+      <p class="note" style="margin-top:12px">Have the 30-minute futures move from a terminal? Add a row to
+      <a href="{{ lv.prov_url }}">live_surprises.csv</a> and the page shows a provisional position, labelled, which never
+      counts toward the record.</p>
+    </div>
+  </section>
+
+  <section id="live-plan">
+    <div class="kicker">The rules, written down first</div>
+    <h2>Registered {{ lv.registered }}, before the first live meeting</h2>
+    <p class="sub">Everything above follows these rules. The file is in the repository, so its
+    <a href="{{ lv.plan_url }}">history</a> shows when it was written and any change since.</p>
+    <div class="card">
+      <dl class="gloss">
+        {% for k, v in lv.rules %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+      </dl>
+    </div>
+  </section>
+{% endif %}
+
 {% if page == "evidence" %}
   <section id="real">
     <div class="kicker">Where it lands</div>
@@ -313,6 +389,11 @@
       {% if fwd.fwd_tp %}<p class="takeaway">The term structure model splits the same forward the other way: at 20 days, expected
       rates <b>{{ "%+.1f"|format(fwd.fwd_expected.h20) }}bp</b> and term premium <b>{{ "%+.1f"|format(fwd.fwd_tp.h20) }}bp</b>.
       The market isn't pricing a different Fed path a decade out; it wants more compensation to hold it.</p>{% endif %}
+      <p class="takeaway">This isn't new. <a href="https://www.federalreserve.gov/econres/feds/monetary-policy-and-long-term-real-rates.htm">Hanson
+      and Stein (2015)</a> found that FOMC-day moves in the 2-year carry into distant real forward rates, through the term
+      premium, and partly reverse over the following months. What this project adds is the split between guidance and
+      today's rate, the build-up over the month after the meeting, and a trading test of it. A known effect that weakens
+      after it's published is also one reason the post-2017 results are weaker.</p>
       <details class="tv"><summary>Table view</summary>{{ real_table|safe }}</details>
     </div>
   </section>
@@ -481,7 +562,9 @@
       after allowing for {{ wh.n_conditions }} tries.</p>
       <div class="wide-only">{{ wh.fig_all|safe }}</div>
       <div class="narrow-only">{{ wh.all_short|safe }}</div>
-      <p class="takeaway">Two cautions. The conditions overlap: {{ "%.0f"|format(100 * wh.overlap.zlb) }}% of the
+      <p class="takeaway">Three cautions. Most volatile meetings came in {{ ["no","one","two","three","four","five"][wh.episodes|length] if wh.episodes|length < 6 else wh.episodes|length }}
+      stretch{{ "es" if wh.episodes|length != 1 else "" }} ({{ wh.episodes|join(" and ") }}), so the volatility result rests on a
+      couple of episodes, not on dozens of independent meetings. The conditions overlap: {{ "%.0f"|format(100 * wh.overlap.zlb) }}% of the
       volatile meetings were also at near-zero rates and {{ "%.0f"|format(100 * wh.overlap.qe) }}% came while the Fed was
       adding duration, so this shows when it worked, not why. And the volatility split was found by looking, so the
       live meetings from December 2026 on are its real test. The Trading page's volatility-scaled strategy did the
@@ -513,8 +596,9 @@
     <h2>{{ trade.headline }}</h2>
     <p class="sub">Predictable yields aren't the same as predictable returns: some of any move is already priced into the
     curve. So every trade here earns its excess return over the T-bill, entered at the close of the meeting day, using a
-    guidance surprise rebuilt from earlier meetings only, after costs. Below: the main strategy, fixed in advance, then
-    every other idea tested, including the ones that failed.</p>
+    guidance surprise rebuilt from earlier meetings only, after costs. Below: the main strategy, fixed before the trading
+    tests were run, then every other idea tested, including the ones that failed. One thing no test here can fix: the 2008
+    start and the 20-day hold came from research on these same meetings. Only the live record is free of that.</p>
     <div class="grid-6">
       {% for label, value, cap in trade.tiles %}
       <div class="card kpi"><div class="kl">{{ label }}</div><div class="kv">{{ value }}</div><div class="kc">{{ cap }}</div></div>
@@ -528,8 +612,11 @@
       {{ trade.fig_cum|safe }}
       <p class="takeaway">The same rule using only public data (the 2-year's move on the day, from FRED) ends near
       <b>{{ "%+.0f"|format(trade.pub.total_bp / 100) }}%</b>: the daily 2-year mixes the Fed surprise with everything
-      else that day, so the edge needs the 30-minute measure. Before 2008 the main rule lost
-      <b>{{ "%+.0f"|format(trade.pre.mean_bp) }}bp</b> per trade, which is what it should do in an era with no effect.</p>
+      else that day, so the edge needs the 30-minute measure. Following the trend instead (the last month's move in the
+      10-year) makes {{ "%+.0f"|format(trade.trend.mean_bp) }}bp a trade, so this isn't momentum in disguise. Before 2008 the
+      main rule lost <b>{{ "%+.0f"|format(trade.pre.mean_bp) }}bp</b> per trade. That fits an effect that starts around 2008,
+      but a trader then couldn't have known to start there: counted from the 1990s it makes
+      <b>{{ "%+.0f"|format(trade.allm.mean_bp) }}bp</b> a trade (t {{ "%.1f"|format(trade.allm.t) }}).</p>
     </div>
 
     {% if trade.fig_perm %}
@@ -755,7 +842,7 @@
   <div><h4>Data</h4>Federal Reserve Board (Gurkaynak, Sack and Wright yield curve) &middot; Jarocinski and Karadi FOMC surprises (CC BY 4.0) &middot;
   FRED &middot; US Treasury (Monthly Statement of the Public Debt, auction results) &middot; Federal Reserve Bank of New York (SOMA holdings; term premium for validation only). Not investment advice.</div>
   <div><h4>Method</h4>Adrian, Crump and Moench (2013) &middot; Gurkaynak, Sack and Swanson (2005) &middot; Jarocinski and Karadi (2020) &middot;
-  Jorda (2005) &middot; Greenwood and Vayanos (2014). Full <a href="{{ repo_url }}/blob/main/docs/methodology.md">methodology</a> and code on <a href="{{ repo_url }}">GitHub</a>.</div>
+  Jorda (2005) &middot; Greenwood and Vayanos (2014) &middot; Hanson and Stein (2015). Full <a href="{{ repo_url }}/blob/main/docs/methodology.md">methodology</a> and code on <a href="{{ repo_url }}">GitHub</a>.</div>
 </div></footer>
 
 <script>

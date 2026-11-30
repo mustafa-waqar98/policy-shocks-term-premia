@@ -1,0 +1,29 @@
+{
+  "registered": "2026-11-30",
+  "first_meeting": "2026-12-09",
+  "why": "Every backtest on this site was built on meetings the effect was found on, including the choice to start in 2008. Only meetings after this file was committed are a clean test. Git records when it was written and every change since.",
+  "strategies": {
+    "main": {
+      "key": "rt_sign",
+      "rule": "At the close of each FOMC decision day, short a 10-year zero-coupon Treasury if the real-time guidance surprise is hawkish (positive), long if dovish. Equal size. Hold 20 trading days. No new trade while one is open.",
+      "signal": "The guidance (path) surprise from the expanding-window target/path rotation of the 30-minute futures surprises, using only earlier meetings (tpshock.strategy.realtime).",
+      "cost_bp_yield_per_side": 0.25,
+      "instruments": [
+        "zero10",
+        "ust10"
+      ]
+    },
+    "volatile_only": {
+      "rule": "The same trade, taken only when bond volatility is 'volatile' at the close before the meeting: 60-day standard deviation of daily 10-year yield changes above the median of all earlier days (tpshock.transmission.conditions).",
+      "status": "Found after looking at the data on 29 November 2026. Registered here so its live record can be judged on its own."
+    }
+  },
+  "signal_source": "Official 30-minute surprises (Jarocinski and Karadi), which arrive with a lag of about two months. Hand-entered provisional surprises (data/reference/live_surprises.csv) are shown, labelled, and never counted in the record.",
+  "judging": {
+    "expected_edge_bp_price_per_trade": 44.9,
+    "per_trade_sd_bp_price": 275.6,
+    "note": "Based on 2008-2026 trades. At this edge, roughly 150 trades (about 20 years at 7 decisions a year) are needed before a result could reach t = 2. The live record can rule the edge out sooner than it can confirm it.",
+    "failure_rule": "If after 24 live trades the cumulative P&L is below the lower 90% band of the 'edge is real' cone, conclude the edge is not there.",
+    "never": "Rules are not retuned. Any change starts a new registration with its own date."
+  }
+}

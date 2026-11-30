@@ -51,7 +51,8 @@ VOL_WINDOW = 60
 LIVE_FROM = "2026-12-01"
 INSTRUMENTS = ("zero10", "ust10")
 PERIODS = {"Before 2008": ("1990", "2007"), "2008-2016": ("2008", "2016"), "2017 on": ("2017", "2100"),
-           "2008 on": ("2008", "2100"), "Live (after the research)": (LIVE_FROM, "2100")}
+           "2008 on": ("2008", "2100"), "All meetings": ("1990", "2100"),
+           "Live (after the research)": (LIVE_FROM, "2100")}
 
 
 @dataclass
@@ -108,6 +109,9 @@ STRATEGIES = [
     Strategy("lookahead", "With look-ahead (for reference)", "The guidance surprise from the full-sample factor "
              "model, which uses future meetings. Shows how much the look-ahead was worth.",
              lambda e: _sgn(e.path), family=False),
+    Strategy("trend", "Trend: follow the last month (reference)", "Short bonds if the 10-year yield rose over the "
+             "20 days before the meeting, long if it fell. Checks the guidance signal isn't just momentum.",
+             lambda e: _sgn(e.trend20.where(e.trend20 != 0)), family=False),
     Strategy("always_short", "Benchmark: always short", "Short bonds after every meeting regardless.",
              lambda e: pd.Series(-1.0, index=e.index), family=False),
 ]
@@ -132,6 +136,8 @@ def build_events(panel: pd.DataFrame, shocks: pd.DataFrame, rt: pd.DataFrame, su
     ev["d2y"] = (y2.to_numpy()[p] - y2.to_numpy()[p - 1]) * 100
     dy = panel.y120.diff().to_numpy() * 100
     ev["vol60"] = [np.nanstd(dy[i - VOL_WINDOW:i]) for i in p]          # bp/day over the 60 days BEFORE the day
+    y10 = panel.y120.to_numpy()
+    ev["trend20"] = (y10[p] - y10[p - 20]) * 100                          # bp, known at the meeting-day close
     if supply is not None and "fed_share_of_duration" in supply:
         fs = supply.fed_share_of_duration.dropna()
         ev["fed_share"] = [fs[fs.index < (d.to_period("M") - 1).to_timestamp()].iloc[-1]
@@ -219,7 +225,14 @@ def stats(pnl: pd.Series) -> dict:
     sd = pnl.std()
     years = max((pnl.index[-1] - pnl.index[0]).days / 365.25, 0.25)
     cum = pnl.cumsum()
+    yearly = pnl.groupby(pnl.index.year).sum()
+    t_year = (yearly.mean() / yearly.std() * np.sqrt(len(yearly))) if len(yearly) >= 4 and yearly.std() > 0 \
+        else np.nan
+    best3 = yearly.nlargest(3)
+    rest = pnl[~pnl.index.year.isin(best3.index)]
     return {"trades": n, "mean_bp": pnl.mean(), "t": pnl.mean() / sd * np.sqrt(n), "hit": (pnl > 0).mean(),
+            "t_year": t_year, "years": len(yearly), "best3_years": ",".join(str(y) for y in sorted(best3.index)),
+            "best3_bp": best3.sum(), "rest_bp": rest.sum(), "rest_trades": len(rest),
             "sharpe": pnl.mean() / sd * np.sqrt(n / years), "sr_trade": pnl.mean() / sd,
             "skew": float(skew(pnl)), "kurt": float(kurtosis(pnl, fisher=False)), "total_bp": cum.iloc[-1],
             "max_dd_bp": (cum - cum.cummax()).min(), "worst_bp": pnl.min()}
@@ -273,6 +286,9 @@ def evaluate(panel, shocks, rt, supply, cost: float = COST, n_perm: int = 10000,
             for pname, (a, b) in PERIODS.items():
                 st_ = stats(series.loc[a:b])
                 if st_["trades"]:
+                    if "mean_bp" in st_:
+                        st_["mean_yield_bp"] = st_["mean_bp"] / DURATION[inst]    # bp of yield, roughly
+                        st_["sd_yield_bp"] = series.loc[a:b].std() / DURATION[inst]
                     rows.append({"key": key, "instrument": inst, "period": pname, **st_})
         if key != "blend" and not tr.empty:
             post = tr.loc[start:]

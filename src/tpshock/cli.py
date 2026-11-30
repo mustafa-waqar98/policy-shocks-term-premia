@@ -15,6 +15,7 @@ def main():
         "transmit": pipeline.transmission,
         "strategy": pipeline.strategies,
         "conditions": pipeline.conditions,
+        "live": pipeline.live,
         "site": lambda: __import__("tpshock.site.build", fromlist=["build"]).build(),
         "all": pipeline.run_all,
     }

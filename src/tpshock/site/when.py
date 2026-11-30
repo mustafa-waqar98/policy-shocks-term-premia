@@ -200,7 +200,7 @@ def section(P: Path):
     v = tab.loc["vol_high"]
 
     if best_key == "vol_high" and best.tp_holm < 0.05:
-        headline = "It works when the bond market is already volatile, and barely at all when it's calm"
+        headline = "It has worked when the bond market was already volatile, and barely at all when calm"
     elif best.tp_holm < 0.05:
         headline = f"It depends most on {best['name'].lower()}"
     else:
@@ -211,6 +211,21 @@ def section(P: Path):
     overlap = {k: float((per.vol_high.map(_is_true) & per[k].map(_is_true)).sum()
                         / max(per.vol_high.map(_is_true).sum(), 1)) for k in ("qe", "zlb", "hiking")}
     now_vol = meta["now"].get("vol_high")
+    vh = per.vol_high.map(_is_true)
+    by_year = vh.groupby(per.index.year).mean()
+    vol_years = [int(y) for y, v in by_year.items() if v >= 0.75]
+    spans, start, prev = [], None, None
+    for y in vol_years:
+        if start is None:
+            start = prev = y
+        elif y == prev + 1:
+            prev = y
+        else:
+            spans.append((start, prev))
+            start = prev = y
+    if start is not None:
+        spans.append((start, prev))
+    episodes = [f"{a}" if a == b else f"{a}-{str(b)[-2:]}" for a, b in spans]
     return {
         "headline": headline, "fig_story": story, "story_table": story_table,
         "vol_tot": vol_tot, "calm_tot": calm_tot, "fig_terc": terc, "terc_table": terc_table, "terc": t,
@@ -219,5 +234,5 @@ def section(P: Path):
         "asof": pd.Timestamp(meta["asof"]).strftime("%d %b %Y"),
         "calm_1619": float(1 - calm_17.mean()) if len(calm_17) else None, "n_conditions": len(tab),
         "overlap": overlap, "now_vol": now_vol, "first_year": int(sub.min().year),
-        "best_holm": float(best.tp_holm),
+        "best_holm": float(best.tp_holm), "episodes": episodes,
     }

@@ -323,6 +323,27 @@ the seven p-values in each family are Holm-adjusted. A test checks that changing
 onward leaves every earlier state unchanged. The volatility thirds rank each meeting's volatility against all
 earlier days.
 
+## 9. The live test
+
+Rules are registered in `data/reference/live_plan.json` (30 November 2026), before the first live meeting
+(9 December 2026). Upcoming decision dates are in `data/reference/fomc_upcoming.csv`; meetings without a policy
+decision (October 2027) are excluded.
+
+- **Live trades.** For each decision from `LIVE_FROM`: the market's close-to-close moves on the day; the
+  official real-time path surprise once published; the position (short after a hawkish surprise); P&L marked to
+  the latest close while open, net of 0.25bp of yield per side. Provisional, hand-entered surprises are shown but
+  never counted.
+- **What one meeting can tell you.** The 20-day change in the 10y term premium is regressed on the path surprise
+  (meetings since 2008, all and in the current volatility state). The response to a surprise of the median,
+  75th and 90th percentile size is the slope times the size; the 90% range adds plus or minus 1.645 residual
+  standard deviations.
+- **Cones.** With the backtest's per-trade mean mu and standard deviation sigma, after n trades the cumulative
+  P&L has 90% bands n*mu +/- 1.645*sigma*sqrt(n) if the edge is real and 0 +/- 1.645*sigma*sqrt(n) if not.
+  Trades needed to reach t = 2: (2*sigma/mu)^2.
+- **Extra backtest statistics.** t by year: the t-stat of yearly P&L sums (each year counted once).
+  Without best 3 years: total P&L excluding the three best calendar years. All meetings: the same strategy
+  from the first meeting with a real-time signal, with no choice of start date.
+
 ## References
 
 - Adrian, T., Crump, R. and Moench, E. (2013). Pricing the term structure with linear regressions. *Journal of Financial Economics* 110(1).
@@ -335,3 +356,4 @@ earlier days.
 - Jorda, O. (2005). Estimation and inference of impulse responses by local projections. *American Economic Review* 95(1).
 - Bailey, D. and Lopez de Prado, M. (2014). The deflated Sharpe ratio. *Journal of Portfolio Management* 40(5).
 - Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2).
+- Hanson, S. and Stein, J. (2015). Monetary policy and long-term real rates. *Journal of Financial Economics* 115(3).
