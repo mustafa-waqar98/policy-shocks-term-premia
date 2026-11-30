@@ -705,16 +705,27 @@ def build(out_dir: Path = config.SITE_OUT):
     wh = when.section(P)
     lv = live.section(P)
 
+    replay_trades, replay_note = replay_data(P)
+    tape = [("10Y", f"{daily.y120.iloc[-1]:.2f}%"), ("1D", f"{_chg(daily.y120, 1):+.1f}bp"),
+            ("1M", f"{_chg(daily.y120, 21):+.1f}bp"), ("E[R]", f"{daily.rn120.iloc[-1]:.2f}%"),
+            ("TP", f"{daily.tp120.iloc[-1]:.2f}%")]
+    if lv and lv["next"]:
+        tape.append(("NEXT FOMC", f"{lv['tiles'][0][1]}, {lv['tiles'][0][2]}"))
+    if lv:
+        tape.append(("REGIME", lv["tiles"][1][1]))
+        tape.append(("LIVE TRADES", lv["tiles"][3][1].split()[0]))
+    tape.append(("DATA TO", daily.index[-1].strftime("%d %b")))
+
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     env.filters["p"] = fmt_p
     env.filters["corr"] = fmt_corr
     pages = [dict(p, n=i + 1) for i, p in enumerate(PAGES)]
     answers = {
-        "evidence": "It lands in real rates far out the curve, survives the usual objections, and at a single "
-                    "meeting it's a tilt, not a sure thing.",
+        "evidence": "It lands in real rates far out the curve and survives the usual objections. At a single "
+                    "meeting it is a weak signal.",
         "why": refunding_stats["headline"] if refunding_stats else "Treasury's issuance data, tested against it.",
-        "live": (f"Next decision {lv['next_long']}. One meeting is close to a coin flip; the live record will take "
-                 f"years to say much, and it's set up so it can't be fudged.") if lv and lv["next"] else
+        "live": (f"Next decision {lv['next_long']}. One meeting is close to a coin flip. The live record will take "
+                 f"years to say much, and its rules were fixed in advance.") if lv and lv["next"] else
                 "The live record, judged by rules written down in advance.",
         "when": wh["headline"] if wh else "The effect split by market conditions.",
         "trading": trade["headline"] if trade else "Backtests on excess returns, net of costs.",
@@ -743,7 +754,9 @@ def build(out_dir: Path = config.SITE_OUT):
         labels=[(k, v) for k, v in LABELS.items() if k in set(irf.outcome)], explore_labels=list(LABELS.items()),
         units=UNITS, scen_json=json.dumps(scen), explore_json=json.dumps(explore_data(eras)),
         meetings_json=json.dumps(meeting_explorer(daily, fomc_days)), repo_url=config.REPO_URL,
-        light=theme.LIGHT, dark=theme.DARK, swap=theme.SWAP, font=theme.FONT, pages=pages,
+        replay_trades=json.dumps(replay_trades), replay_note=replay_note,
+        light=theme.LIGHT, dark=theme.DARK, swap=theme.SWAP, font=theme.FONT, mono=theme.MONO, pages=pages,
+        tape=tape,
     )
     for i, p in enumerate(pages):
         html = template.render(**common, page=p["key"], cur=p, prev=pages[i - 1] if i else None,
@@ -751,6 +764,28 @@ def build(out_dir: Path = config.SITE_OUT):
         (out_dir / p["file"]).write_text(html)
     (out_dir / ".nojekyll").write_text("")
     return out_dir / "index.html"
+
+
+def replay_data(P):
+    """Per-meeting trades of the main strategy (side, P&L in bp of price) and a one-line read of its running t-stat."""
+    f = P / "strategy_suite_trades.csv"
+    if not f.exists():
+        return {}, ""
+    from tpshock.site import trading
+    d = pd.read_csv(f, parse_dates=["date"])
+    d = d[(d.key == trading.MAIN) & (d.date >= "2008")].set_index("date").sort_index()
+    x = d[trading.INST]
+    n = pd.Series(range(1, len(x) + 1), index=x.index)
+    tt = (x.expanding().mean() / (x.expanding().std() / n ** 0.5))[n >= 10]
+    trades = {k.strftime("%Y-%m-%d"): [int(r.signal), round(float(r[trading.INST]), 1)] for k, r in d.iterrows()}
+
+    def at(y):
+        s = tt[:f"{y}-12-31"]
+        return s.iloc[-1] if len(s) else None
+    note = (f"Running t-statistic: it peaks at {tt.max():.1f} in {tt.idxmax().year}, falls to {at(2021):.1f} by the "
+            f"end of 2021, recovers to {at(2023):.1f} by the end of 2023, and finishes at {tt.iloc[-1]:.1f}. "
+            "A few meetings move it a long way, which is the case for waiting on the live record.")
+    return trades, note
 
 
 def meeting_explorer(daily, fomc_days, window=(-5, 20)):
