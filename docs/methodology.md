@@ -302,6 +302,27 @@ shorter yield interpolated off the fitted curve. Costs are 0.25bp of yield per s
   above zero, given the number of strategies tried, the spread of their Sharpes, and each strategy's skew
   and kurtosis.
 
+## 8. When does it work?
+
+Each meeting since 2008 gets a state for seven conditions, all measured at the close before the meeting:
+
+| Condition | 'On' when |
+|---|---|
+| Fed balance sheet | Fed share of Treasury duration (month ending two months before) above its level six months earlier |
+| Policy rate | 3-month bill below 0.5% |
+| Rate cycle | 3-month bill up more than 50bp over the previous 126 trading days |
+| Term premium | 10y term premium above the median of all earlier days |
+| Inflation compensation | 10y breakeven (FRED T10YIE) above the median of all earlier days |
+| Bond volatility | 60-day std of daily 10y changes above the median of all earlier days |
+| Size of the surprise | absolute real-time path surprise above the median of earlier meetings |
+
+In each state: the term premium response is the slope of the 20-day change in the 10y term premium on the path
+surprise (per 10bp, HC1 standard errors); the trade is the average P&L of the main real-time strategy. The
+difference between states is tested with an interaction regression (response) and a Welch t-test (trade), and
+the seven p-values in each family are Holm-adjusted. A test checks that changing any data from a meeting day
+onward leaves every earlier state unchanged. The volatility thirds rank each meeting's volatility against all
+earlier days.
+
 ## References
 
 - Adrian, T., Crump, R. and Moench, E. (2013). Pricing the term structure with linear regressions. *Journal of Financial Economics* 110(1).

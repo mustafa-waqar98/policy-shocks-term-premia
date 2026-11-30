@@ -266,6 +266,34 @@ def strategies(n_perm: int = 10000):
     log.info("strategies done: %d strategies, %d permutations", len(trades), n_perm)
 
 
+def conditions():
+    """When does it work? The effect and the trade split by market conditions (tpshock.transmission.conditions)."""
+    from tpshock.transmission import conditions as cond
+
+    daily = pd.read_csv(P / "acm_daily.csv", index_col=0, parse_dates=True)
+    shocks = pd.read_csv(P / "shocks.csv", index_col=0, parse_dates=True)
+    rt = pd.read_csv(P / "signals_realtime.csv", index_col=0, parse_dates=True)
+    trades = pd.read_csv(P / "strategy_suite_trades.csv", index_col=0, parse_dates=True)
+    tbill = fred.load("DTB3")
+    try:
+        be = fred.load("T10YIE")
+    except FileNotFoundError:
+        be = None
+    sup_file = config.ROOT / "data" / "reference" / "supply_monthly.csv"
+    fs = (pd.read_csv(sup_file, index_col=0, parse_dates=True).fed_share_of_duration
+          if sup_file.exists() else None)
+    tab, per, now = cond.run(daily, shocks, rt, trades, tbill, be, fs)
+    tab.round(4).to_csv(P / "conditions.csv")
+    per.to_csv(P / "conditions_meetings.csv")
+    meta = {"overall_tp": tab.attrs["overall_tp"], "overall_pnl": tab.attrs["overall_pnl"], "h": cond.H,
+            "start": cond.START, "vol_terciles": tab.attrs["vol_terciles"],
+            "asof": daily.index[-1].strftime("%Y-%m-%d"),
+            "now": {k: (None if pd.isna(v) else bool(v)) for k, v in now.items()}}
+    (P / "conditions_meta.json").write_text(json.dumps(meta, indent=2))
+    log.info("conditions: %d splits written", len(tab))
+    return tab
+
+
 def run_all(skip_fetch: bool = False):
     if not skip_fetch:
         fetch()
@@ -274,5 +302,6 @@ def run_all(skip_fetch: bool = False):
     validate_term_premium()
     transmission()
     strategies()
+    conditions()
     from tpshock.site.build import build
     build()

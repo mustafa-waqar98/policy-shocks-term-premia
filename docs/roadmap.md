@@ -26,6 +26,11 @@
 - Trading suite (`tpshock.strategy.suite`): real-time signals, 15 strategies, permutation tests with Holm
   adjustment, deflated Sharpe ratio, live test from December 2026, and the dashboard section that shows it all
 
+## Done (v1.4)
+- Dashboard split into pages, with a story map on the front page
+- When does it work? (`tpshock.transmission.conditions`): the effect and the trade split by seven conditions
+  known before each meeting, Holm-adjusted, with a 'right now' panel
+
 ## Next
 - **Trading test with futures.** Rerun the backtests on Treasury futures returns (TY, US) and intraday
   entry around 2:30pm.

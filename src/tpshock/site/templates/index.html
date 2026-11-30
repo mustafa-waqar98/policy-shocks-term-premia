@@ -61,6 +61,11 @@
   .pager a.nx { text-align: right; margin-left: auto; max-width: 420px; }
   .pager span { font-size: 12px; color: var(--muted); } .pager b { font-size: 16px; }
   #scen-out { overflow-x: auto; }
+  .nowgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .nowgrid > .card { margin-top: 0 !important; }
+  .nowgrid .kv { font-size: 20px; }
+  .nowgrid .strong { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .nowgrid .kc b { color: var(--ink); }
   .pager em { font-style: normal; font-size: 13px; color: var(--ink2); }
   .nav a { color: #c9d6e6; font-size: 13px; font-weight: 500; }
   .nav a:hover { color: #fff; text-decoration: none; }
@@ -206,7 +211,7 @@
     .pages { order: 3; width: 100%; margin: 6px 0 0; overflow-x: auto; scrollbar-width: none; height: 40px; }
     .pages::-webkit-scrollbar { display: none; }
     .pages a:first-child { padding-left: 0; }
-    .map { grid-template-columns: 1fr 1fr; }
+    .map { grid-template-columns: 1fr 1fr; } .nowgrid { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) {
     .wide-only { display: none; } .narrow-only { display: block; overflow-x: auto; }
@@ -429,6 +434,77 @@
 
 
   {% if trade %}
+{% if page == "when" and wh %}
+  <section id="when">
+    <div class="kicker">The answer</div>
+    <h2>{{ wh.headline }}</h2>
+    <p class="sub">Each meeting since 2008 is labelled by the state of the bond market at the close before it:
+    volatile if the 10-year had moved more over the previous three months than it usually has, judging only by
+    the history up to that day. Same strategy, same trades as the Trading page; the only change is which bucket
+    each trade lands in.</p>
+    <div class="card">
+      <h3>The strategy's profit, split by the market it traded in</h3>
+      <p class="note">Each line adds up only its own trades. Shaded: stretches when markets were volatile.</p>
+      {{ wh.fig_story|safe }}
+      <p class="takeaway">Trades at volatile meetings made <b>{{ "%+.0f"|format(wh.vol_tot) }}%</b> of notional;
+      trades at calm meetings made <b>{{ "%+.0f"|format(wh.calm_tot) }}%</b>. That also explains the weak stretch
+      after 2017: {% if wh.calm_1619 is not none %}{{ "%.0f"|format(100 * wh.calm_1619) }}% of the meetings from 2016 to
+      2019 came in calm markets{% else %}those years were calm{% endif %}.</p>
+      <details class="tv"><summary>Table view</summary>{{ wh.story_table|safe }}</details>
+    </div>
+
+    <div class="card">
+      <h3>The calmer the market, the weaker the effect</h3>
+      <p class="note">Meetings ranked by bond volatility at the time, against all earlier days, then cut into thirds.
+      Whiskers: 90% intervals. A real effect should rise step by step, not just jump in one group.</p>
+      {{ wh.fig_terc|safe }}
+      <p class="takeaway">It does rise step by step: a 10bp guidance surprise added
+      <b>{{ "%+.0f"|format(wh.terc[0].tp) }}bp</b>, <b>{{ "%+.0f"|format(wh.terc[1].tp) }}bp</b> and
+      <b>{{ "%+.0f"|format(wh.terc[2].tp) }}bp</b> of term premium over 20 days, from the calmest third to the most
+      volatile. The trade only paid in the most volatile third. One reading: when investors are already unsure
+      about rates, a surprise about the Fed's path changes how much they charge to hold duration; when they're
+      relaxed, it doesn't.</p>
+      <details class="tv"><summary>Table view</summary>{{ wh.terc_table|safe }}</details>
+    </div>
+  </section>
+
+  <section id="when-all">
+    <div class="kicker">Every condition tried</div>
+    <h2>{{ ["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine"][wh.n_conditions] }} conditions tested; only volatility clears the bar</h2>
+    <p class="sub">Every split uses only what was known before the meeting. Because that many splits
+    were tried, each difference is adjusted for multiple testing (Holm); below 0.05 is the bar.</p>
+    <div class="card">
+      <p class="note">Each row: the two states of one condition. Filled blue dot: the first state named; hollow: the
+      second. Whiskers: 90% intervals. Adj. p: whether the gap in the term premium response is bigger than chance,
+      after allowing for {{ wh.n_conditions }} tries.</p>
+      <div class="wide-only">{{ wh.fig_all|safe }}</div>
+      <div class="narrow-only">{{ wh.all_short|safe }}</div>
+      <p class="takeaway">Two cautions. The conditions overlap: {{ "%.0f"|format(100 * wh.overlap.zlb) }}% of the
+      volatile meetings were also at near-zero rates and {{ "%.0f"|format(100 * wh.overlap.qe) }}% came while the Fed was
+      adding duration, so this shows when it worked, not why. And the volatility split was found by looking, so the
+      live meetings from December 2026 on are its real test. The Trading page's volatility-scaled strategy did the
+      opposite (smaller trades in volatile markets), which is why it did worse.</p>
+      <details class="tv wide-only"><summary>Table view</summary>{{ wh.all_table|safe }}</details>
+    </div>
+  </section>
+
+  <section id="when-now">
+    <div class="kicker">Right now</div>
+    <h2>{% if wh.now_vol %}Markets are volatile now, the conditions where the effect has been strongest{% else %}Markets are calm now, the conditions where the effect has been weakest{% endif %}</h2>
+    <p class="sub">Each condition as of {{ wh.asof }}, and the 20-day term premium response per 10bp surprise at past
+    meetings in the same state. Blue: the one split that clears the bar.</p>
+    <div class="nowgrid">
+      {% for t in wh.now %}
+      <div class="card kpi{% if t.strong %} strong{% endif %}">
+        <div class="kl">{{ t.name }}</div>
+        <div class="kv">{{ t.state }}</div>
+        <div class="kc">History in this state: <b>{{ "%+.0f"|format(t.tp) }}bp</b> per 10bp surprise</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 {% if page == "trading" %}
   <section id="trade">
     <div class="kicker">The verdict</div>
@@ -653,7 +729,7 @@
 {% if page == "overview" %}
   <section id="map">
     <div class="kicker">The rest of the story</div>
-    <h2>Six more pages, one question each</h2>
+    <h2>{{ ["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine"][pages|length - 1] }} more pages, one question each</h2>
     <div class="map">
       {% for p in pages[1:] %}
       <a class="card mapcard" href="{{ p.file }}">

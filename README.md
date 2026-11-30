@@ -134,6 +134,30 @@ What to take from it:
 - The 10-year zero is built from the fitted Fed curve; the DGS10 version uses a par yield with a duration
   approximation. Neither is a futures return; a desk would check it with Treasury futures.
 
+## When does it work?
+
+`tpshock conditions` (also part of `make all`) splits the effect and the trade by seven conditions known before each
+meeting: the Fed adding duration or not, rates near zero or not, a hiking cycle, the term premium and inflation
+compensation above or below their own history's median, bond volatility, and the size of the surprise. Every
+threshold uses only data up to the day before the meeting. Differences are tested with an interaction term, then
+Holm-adjusted across the seven splits.
+
+Since 2008 (term premium response per 10bp guidance surprise over 20 days; main strategy, bp per trade):
+
+| Bond volatility at the meeting | Meetings | Term premium | Trade |
+|---|---|---|---|
+| Calmest third | 43 | -10bp | -7 |
+| Middle third | 57 | +5bp | +2 |
+| Most volatile third | 61 | +25bp | +133 |
+
+- **Volatility is the only split that clears the bar** (adjusted p below 0.01 for the response). It holds in
+  2008-2016 and, more weakly, from 2017 on, and rises step by step across the thirds.
+- **It explains the weak stretch after 2017.** All the meetings from 2016 to 2019 came in calm markets.
+- **The other splits don't clear the bar** (QE, the zero bound, hiking cycles, term premium level, inflation
+  compensation, surprise size).
+- **Cautions.** Volatile meetings overlap with the zero bound and QE, so this says when it worked, not why. And the
+  split was found by looking, so the meetings from December 2026 on are the real test.
+
 ## What it is useful for
 
 - **Daily curve attribution.** Was yesterday's 10bp selloff in the 10y expectations or term premium?

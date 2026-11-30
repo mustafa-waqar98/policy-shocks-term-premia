@@ -568,6 +568,11 @@ PAGES = [
          question="Is it Treasury supply?",
          lede="One candidate explanation: when the Fed signals a different path, the duration investors must hold "
               "changes too. This page tests it against Treasury's own issuance data."),
+    dict(key="when", file="when.html", nav="When", title="When does it work?",
+         question="Under what market conditions?",
+         lede="The same effect and the same trade, split by conditions known before each meeting: the Fed's "
+              "balance sheet, the rate cycle, the term premium, inflation worries, volatility and the size of "
+              "the surprise."),
     dict(key="trading", file="trading.html", nav="Trading", title="Can you trade it?",
          question="Does it make money, with no look-ahead?",
          lede="Every strategy tested on excess returns with real-time signals, including the ones that failed, "
@@ -677,8 +682,9 @@ def build(out_dir: Path = config.SITE_OUT):
         refunding = fig_refunding(rev)
         refunding_stats = refunding_text(rev, res, hl) if res else None
 
-    from tpshock.site import trading
+    from tpshock.site import trading, when
     trade = trading.section(P)
+    wh = when.section(P)
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True)
     pages = [dict(p, n=i + 1) for i, p in enumerate(PAGES)]
@@ -686,6 +692,7 @@ def build(out_dir: Path = config.SITE_OUT):
         "evidence": "It lands in real rates far out the curve, survives the usual objections, and at a single "
                     "meeting it's a tilt, not a sure thing.",
         "why": refunding_stats["headline"] if refunding_stats else "Treasury's issuance data, tested against it.",
+        "when": wh["headline"] if wh else "The effect split by market conditions.",
         "trading": trade["headline"] if trade else "Backtests on excess returns, net of costs.",
         "meetings": "Every announcement since 1994, what followed it, and a tool for hypothetical surprises.",
         "data": "The 10-year and its two pieces every day since 1961, and every response to every shock.",
@@ -696,7 +703,7 @@ def build(out_dir: Path = config.SITE_OUT):
     template = env.get_template("index.html")
     out_dir.mkdir(parents=True, exist_ok=True)
     common = dict(
-        trade=trade,
+        trade=trade, wh=wh,
         updated=datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         last_date=daily.index[-1].strftime("%d %b %Y"), n_meetings=len(fomc_days), hl=hl,
         tiles=tiles, tp_share=100 * daily.tp120.iloc[-1] / daily.y120.iloc[-1], curve=curve,
