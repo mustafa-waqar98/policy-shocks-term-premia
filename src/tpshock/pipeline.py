@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 
 import numpy as np
 import pandas as pd
@@ -21,17 +22,44 @@ P = config.PROCESSED
 
 
 def fetch():
+    """Download the latest raw data. If a source fails (a site down for the night, or one that
+    turns away cloud servers), keep the copy saved by the last good run and carry on, so one bad
+    night doesn't stop the whole rebuild. Each such fallback is flagged on the GitHub run page."""
     config.RAW.mkdir(parents=True, exist_ok=True)
-    jobs = [("GSW yield curve", gsw.download), ("JK surprises", fomc.download_surprises),
-            ("JK published shocks", fomc.download_published),
-            ("NY Fed ACM (validation)", acm_official.download)]
-    jobs += [(f"FRED {s}", lambda s=s: fred.download(s)) for s in config.FRED_SERIES]
-    for name, fn in jobs:
+    raw, fred_dir = config.RAW, config.RAW / "fred"
+    jobs = [("GSW yield curve", lambda: gsw.download(raw / "feds200628.csv"), raw / "feds200628.csv"),
+            ("JK surprises", lambda: fomc.download_surprises(raw / "fomc_surprises_jk.csv"),
+             raw / "fomc_surprises_jk.csv"),
+            ("JK published shocks", lambda: fomc.download_published(raw / "shocks_fed_jk_t.csv"),
+             raw / "shocks_fed_jk_t.csv"),
+            ("NY Fed ACM (validation)", lambda: acm_official.download(raw / "ACMTermPremium.xls"),
+             raw / "ACMTermPremium.xls")]
+    jobs += [(f"FRED {s}", lambda s=s: fred.download(s, fred_dir), fred_dir / f"{s}.csv")
+             for s in config.FRED_SERIES]
+    stale, missing = [], []
+    for name, fn, dest in jobs:
         try:
             fn()
             log.info("fetched %s", name)
-        except Exception as exc:  # keep going; cached copies may exist
-            log.warning("could not fetch %s: %s", name, exc)
+        except Exception as exc:  # keep going; the last good copy may exist
+            if dest.exists():
+                saved = pd.Timestamp(dest.stat().st_mtime, unit="s").strftime("%Y-%m-%d")
+                log.warning("could not fetch %s (%s); using the copy saved %s", name, exc, saved)
+                stale.append(f"{name} (saved {saved})")
+            else:
+                log.warning("could not fetch %s and no saved copy exists: %s", name, exc)
+                missing.append(name)
+    if stale:
+        _annotate("warning", "Kept the last good copy for: " + ", ".join(stale))
+    if missing:
+        _annotate("error", "No data at all for: " + ", ".join(missing))
+    return stale, missing
+
+
+def _annotate(level: str, msg: str) -> None:
+    """Show a message on the GitHub Actions run page (no-op when run locally)."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::{level} title=Data download::{msg}", flush=True)
 
 
 def fit_term_premium():
